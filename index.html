@@ -263,6 +263,12 @@
       color: #06281e;
     }
 
+    .btn.danger {
+      background: var(--danger);
+      border: none;
+      color: #fff;
+    }
+
     .btn.danger-outline {
       border-color: rgba(239, 68, 68, 0.45);
       color: #fca5a5;
@@ -602,6 +608,22 @@
       font-size: 0.85rem;
     }
 
+    .choice-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 0.83rem;
+    }
+
+    .choice-card input {
+      margin-top: 3px;
+    }
+
     .detail-box {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -779,6 +801,38 @@
     </div>
   </div>
 
+  <!-- Delete Folder Choice Modal -->
+  <div class="modal-backdrop" id="deleteFolderModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>🗑️ حذف الملف وإدارة محتوياته</span>
+        <button class="btn" onclick="closeModal('deleteFolderModal')">✕</button>
+      </div>
+      <p id="deleteFolderInfo" style="margin:0; font-size:0.84rem; color:var(--muted);"></p>
+
+      <label class="choice-card">
+        <input type="radio" name="folderDeleteAction" value="move" checked />
+        <div>
+          <strong>نقل الملفات والمنشورات داخل الملف العام</strong>
+          <div style="font-size:0.76rem; color:var(--muted);">يتم حذف هذا الملف ونقل كل ما بداخله إلى (الملف العام) دون فقدان المحتوى.</div>
+        </div>
+      </label>
+
+      <label class="choice-card">
+        <input type="radio" name="folderDeleteAction" value="delete_all" />
+        <div>
+          <strong>حذف الملف مع كل ما بداخله نهائياً</strong>
+          <div style="font-size:0.76rem; color:#fca5a5;">يتم حذف الملف وجميع المنشورات المرتبطة به نهائياً.</div>
+        </div>
+      </label>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:4px;">
+        <button class="btn" onclick="closeModal('deleteFolderModal')">إلغاء</button>
+        <button class="btn danger" id="btnConfirmDeleteFolder">تأكيد الحذف</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Publish / Edit Inside Folder Modal -->
   <div class="modal-backdrop" id="publishModal">
     <div class="modal">
@@ -824,7 +878,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const DB_KEY = "kumo_creators_platform_v6";
+    const DB_KEY = "kumo_creators_platform_v7";
     const CPM = 2.50;
     const MIN_WITHDRAW = 5.00;
 
@@ -833,6 +887,7 @@
       tab: "explore",
       activeFolderId: null,
       editingFolderId: null,
+      pendingDeleteFolderId: null,
       search: "",
       editingPostId: null,
       activeDetailPostId: null,
@@ -967,22 +1022,52 @@
       const folder = db.folders.find((f) => f.id === folderId);
       if (!folder) return;
 
-      const gen = ensureGeneralFolder();
-      db.posts.forEach((p) => {
-        if (p.folderId === folderId) {
-          p.folderId = gen.id;
-        }
-      });
+      const innerCount = db.posts.filter((p) => p.folderId === folderId).length;
+      if (innerCount === 0) {
+        db.folders = db.folders.filter((f) => f.id !== folderId);
+        if (db.activeFolderId === folderId) db.activeFolderId = null;
+        saveDb();
+        render();
+        showToast(`تم حذف الملف الفارغ "${folder.name}"`);
+        return;
+      }
+
+      db.pendingDeleteFolderId = folderId;
+      document.getElementById("deleteFolderInfo").textContent =
+        `الملف "${folder.name}" يحتوي على (${innerCount}) عنصر/منشور بداخله. اختر الإجراء المطلوب:`;
+      const moveRadio = document.querySelector('input[name="folderDeleteAction"][value="move"]');
+      if (moveRadio) moveRadio.checked = true;
+      openModal("deleteFolderModal");
+    }
+
+    document.getElementById("btnConfirmDeleteFolder").onclick = () => {
+      const folderId = db.pendingDeleteFolderId;
+      if (!folderId) return;
+      const folder = db.folders.find((f) => f.id === folderId);
+      const selectedAction = document.querySelector('input[name="folderDeleteAction"]:checked')?.value || "move";
+
+      if (selectedAction === "move") {
+        const gen = ensureGeneralFolder();
+        db.posts.forEach((p) => {
+          if (p.folderId === folderId) {
+            p.folderId = gen.id;
+          }
+        });
+        showToast(`تم حذف "${folder?.name || "الملف"}" ونقل محتوياته إلى الملف العام`);
+      } else {
+        db.posts = db.posts.filter((p) => p.folderId !== folderId);
+        showToast(`تم حذف "${folder?.name || "الملف"}" وجميع محتوياته نهائياً`);
+      }
 
       db.folders = db.folders.filter((f) => f.id !== folderId);
       if (db.activeFolderId === folderId) {
         db.activeFolderId = null;
       }
-
+      db.pendingDeleteFolderId = null;
       saveDb();
+      closeModal("deleteFolderModal");
       render();
-      showToast(`تم حذف الملف "${folder.name}" ونُقلت منشوراته إلى الملف العام`);
-    }
+    };
 
     function renderPayoutSection(bal) {
       const box = document.getElementById("payoutSection");
