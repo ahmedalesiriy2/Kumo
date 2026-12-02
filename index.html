@@ -117,6 +117,11 @@
       border-color: #fecaca;
     }
 
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     .stats-bar {
       max-width: 1200px;
       margin: 18px auto 0;
@@ -321,6 +326,26 @@
       font-size: 0.92rem;
     }
 
+    .ad-box {
+      border: 1px dashed #93c5fd;
+      background: #eff6ff;
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .ad-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: #dbeafe;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
     .toast {
       position: fixed;
       bottom: 20px;
@@ -371,7 +396,7 @@
 
   <section class="stats-bar">
     <div class="stat-card">
-      <div class="stat-label">إجمالي الدخول</div>
+      <div class="stat-label">إجمالي الدخول (عبر الإعلانات)</div>
       <div class="stat-value" id="totalViewsEl">0</div>
     </div>
     <div class="stat-card">
@@ -401,6 +426,25 @@
       <div class="posts-grid" id="postsGrid"></div>
     </section>
   </main>
+
+  <!-- نافذة الإعلان للزائر -->
+  <div class="modal-backdrop" id="adModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>إعلان راعٍ</span>
+        <button class="btn sm" onclick="closeAdModal()">✕</button>
+      </div>
+      <div class="ad-box" id="adSlotContainer">
+        <span class="ad-tag">إعلان</span>
+        <div id="adContent" style="font-weight:700; margin-bottom:6px;">مساحة إعلانية — شكراً لدعمك منصة Kumo</div>
+        <div id="adTimerText" style="font-size:0.85rem; color:var(--muted);">جاري عرض الإعلان...</div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" onclick="closeAdModal()">إغلاق</button>
+        <button class="btn primary" id="continueAfterAdBtn" disabled onclick="continueAfterAd()">متابعة إلى المحتوى</button>
+      </div>
+    </div>
+  </div>
 
   <!-- نافذة تسجيل الدخول / إنشاء حساب -->
   <div class="modal-backdrop" id="authModal">
@@ -507,12 +551,17 @@
 
     const RPM_RATE = 2.5; // $2.50 لكل 1000 دخول
     const MIN_WITHDRAW = 5.0; // الحد الأدنى للسحب $5.00
+    const AD_SHOW_SECONDS = 3; // مدة ظهور الإعلان قبل تفعيل زر المتابعة
 
     let currentUser = null;
     let folders = [];
     let posts = [];
     let withdrawals = [];
     let selectedFolderId = "all";
+
+    let pendingVisit = null;
+    let adCountdownTimer = null;
+    let adCountedForCurrentModal = false;
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -528,6 +577,92 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.remove("open");
+    }
+
+    function isAdVisibleToVisitor() {
+      const modal = document.getElementById("adModal");
+      const slot = document.getElementById("adSlotContainer");
+      if (!modal || !slot || !modal.classList.contains("open")) return false;
+      const style = window.getComputedStyle(slot);
+      const rect = slot.getBoundingClientRect();
+      return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+    }
+
+    function closeAdModal() {
+      clearInterval(adCountdownTimer);
+      adCountdownTimer = null;
+      pendingVisit = null;
+      adCountedForCurrentModal = false;
+      closeModal("adModal");
+    }
+
+    async function registerVisit(postId, currentViews, url) {
+      clearInterval(adCountdownTimer);
+      adCountedForCurrentModal = false;
+      pendingVisit = {
+        postId,
+        currentViews: Number(currentViews || 0),
+        url: url || ""
+      };
+
+      const continueBtn = document.getElementById("continueAfterAdBtn");
+      const timerText = document.getElementById("adTimerText");
+      continueBtn.disabled = true;
+
+      let remaining = AD_SHOW_SECONDS;
+      timerText.textContent = `سيتم احتساب الدخول وتفعيل المتابعة خلال ${remaining} ثوانٍ...`;
+
+      openModal("adModal");
+
+      // التحقق من ظهور الإعلان للزائر ثم احتساب الدخول مرة واحدة فقط عند ظهوره
+      setTimeout(async () => {
+        if (!pendingVisit || adCountedForCurrentModal) return;
+        if (!isAdVisibleToVisitor()) {
+          timerText.textContent = "لم يظهر الإعلان للزائر (قد يكون محجوباً)، لن يُحتسب دخول.";
+          continueBtn.disabled = false;
+          return;
+        }
+
+        adCountedForCurrentModal = true;
+        const nextViews = pendingVisit.currentViews + 1;
+        const { error } = await db
+          .from("posts")
+          .update({ views: nextViews })
+          .eq("id", pendingVisit.postId);
+
+        if (error) {
+          console.error(error);
+          showToast("تعذر تسجيل الدخول");
+        } else {
+          pendingVisit.currentViews = nextViews;
+          showToast("تم ظهور الإعلان واحتساب الدخول (+1)");
+          await loadAllData();
+        }
+      }, 150);
+
+      adCountdownTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          if (adCountedForCurrentModal) {
+            timerText.textContent = `تم احتساب الدخول — يمكنك المتابعة خلال ${remaining} ثوانٍ...`;
+          }
+        } else {
+          clearInterval(adCountdownTimer);
+          adCountdownTimer = null;
+          if (adCountedForCurrentModal) {
+            timerText.textContent = "تم عرض الإعلان واحتساب الدخول بنجاح.";
+          }
+          continueBtn.disabled = false;
+        }
+      }, 1000);
+    }
+
+    function continueAfterAd() {
+      const targetUrl = pendingVisit?.url || "";
+      closeAdModal();
+      if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+        window.open(targetUrl, "_blank", "noopener,noreferrer");
+      }
     }
 
     function requireAuth(actionLabel = "إجراء هذه العملية") {
@@ -816,25 +951,6 @@
 
       showToast("تم حذف المنشور");
       await loadAllData();
-    }
-
-    async function registerVisit(postId, currentViews, url) {
-      const nextViews = Number(currentViews || 0) + 1;
-      const { error } = await db
-        .from("posts")
-        .update({ views: nextViews })
-        .eq("id", postId);
-
-      if (error) {
-        console.error(error);
-        showToast("تعذر تسجيل الدخول");
-      } else {
-        await loadAllData();
-      }
-
-      if (url && /^https?:\/\//i.test(url)) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
     }
 
     function openWithdrawModal() {
