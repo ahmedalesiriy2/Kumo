@@ -235,6 +235,16 @@
       gap: 12px;
     }
 
+    .post-media {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      background: #0f172a;
+      display: block;
+    }
+
     .post-title {
       font-weight: 700;
       font-size: 1rem;
@@ -294,6 +304,8 @@
       max-width: 440px;
       padding: 18px;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+      max-height: 90vh;
+      overflow-y: auto;
     }
 
     .modal-head {
@@ -324,6 +336,12 @@
       border: 1px solid var(--border);
       font-family: inherit;
       font-size: 0.92rem;
+    }
+
+    .hint-text {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
     }
 
     .ad-box {
@@ -506,12 +524,17 @@
         <textarea id="postDescInput" rows="3" placeholder="نبذة مختصرة عن المحتوى"></textarea>
       </div>
       <div class="field">
+        <label>ملف صورة أو فيديو (اختياري)</label>
+        <input type="file" id="postMediaInput" accept="image/*,video/*" />
+        <div class="hint-text">يدعم الصور والفيديو (الحد الأقصى المقترح 25MB).</div>
+      </div>
+      <div class="field">
         <label>الرابط (اختياري)</label>
         <input type="url" id="postUrlInput" placeholder="https://example.com" />
       </div>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
         <button class="btn" onclick="closeModal('postModal')">إلغاء</button>
-        <button class="btn primary" onclick="createPost()">نشر الآن</button>
+        <button class="btn primary" id="publishPostBtn" onclick="createPost()">نشر الآن</button>
       </div>
     </div>
   </div>
@@ -549,9 +572,11 @@
     const SUPABASE_ANON_KEY = "sb_publishable_5yt7dxpKSZg85sZSzqAiZA_EOyYLkmn";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const RPM_RATE = 2.5; // $2.50 لكل 1000 دخول
-    const MIN_WITHDRAW = 5.0; // الحد الأدنى للسحب $5.00
-    const AD_SHOW_SECONDS = 3; // مدة ظهور الإعلان قبل تفعيل زر المتابعة
+    const STORAGE_BUCKET = "kumo-media";
+    const MAX_FILE_BYTES = 25 * 1024 * 1024;
+    const RPM_RATE = 2.5;
+    const MIN_WITHDRAW = 5.0;
+    const AD_SHOW_SECONDS = 3;
 
     let currentUser = null;
     let folders = [];
@@ -614,7 +639,6 @@
 
       openModal("adModal");
 
-      // التحقق من ظهور الإعلان للزائر ثم احتساب الدخول مرة واحدة فقط عند ظهوره
       setTimeout(async () => {
         if (!pendingVisit || adCountedForCurrentModal) return;
         if (!isAdVisibleToVisitor()) {
@@ -813,6 +837,18 @@
       renderPosts();
     }
 
+    function renderMediaBlock(url) {
+      if (!url || !/^https?:\/\//i.test(url)) return "";
+      const cleanUrl = escapeHtml(url);
+      if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url)) {
+        return `<video class="post-media" src="${cleanUrl}" controls preload="metadata"></video>`;
+      }
+      if (/\.(png|jpe?g|gif|webp|avif)(\?.*)?$/i.test(url)) {
+        return `<img class="post-media" src="${cleanUrl}" alt="مرفق المنشور" loading="lazy" />`;
+      }
+      return "";
+    }
+
     function renderPosts() {
       const grid = document.getElementById("postsGrid");
       const visiblePosts = selectedFolderId === "all"
@@ -831,10 +867,12 @@
         const safeTitle = escapeHtml(post.title || "بدون عنوان");
         const safeDesc = escapeHtml(post.description || "");
         const safeUrl = post.url ? escapeHtml(post.url) : "";
+        const mediaHtml = renderMediaBlock(post.url || "");
 
         return `
           <article class="post-card">
             <div>
+              ${mediaHtml}
               <h3 class="post-title">${safeTitle}</h3>
               ${safeDesc ? `<p class="post-desc">${safeDesc}</p>` : ""}
               ${safeUrl ? `<a class="post-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a>` : ""}
@@ -901,39 +939,84 @@
       }
       document.getElementById("postTitleInput").value = "";
       document.getElementById("postDescInput").value = "";
+      document.getElementById("postMediaInput").value = "";
       document.getElementById("postUrlInput").value = "";
       openModal("postModal");
     }
 
+    async function uploadPostMedia(file) {
+      if (file.size > MAX_FILE_BYTES) {
+        throw new Error("حجم الملف أكبر من 25MB");
+      }
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const filePath = `${currentUser.id}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext || "bin"}`;
+
+      const { error: uploadError } = await db.storage
+        .from(STORAGE_BUCKET)
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false
+        });
+
+      if (uploadError) {
+        throw new Error("فشل رفع الملف إلى التخزين: " + uploadError.message);
+      }
+
+      const { data: pubData } = db.storage
+        .from(STORAGE_BUCKET)
+        .getPublicUrl(filePath);
+
+      return pubData?.publicUrl || "";
+    }
+
     async function createPost() {
       if (!requireAuth("نشر محتوى")) return;
+      const publishBtn = document.getElementById("publishPostBtn");
       const folder_id = document.getElementById("postFolderSelect").value;
       const title = document.getElementById("postTitleInput").value.trim();
       const description = document.getElementById("postDescInput").value.trim();
-      const url = document.getElementById("postUrlInput").value.trim();
+      const mediaFile = document.getElementById("postMediaInput").files?.[0] || null;
+      let url = document.getElementById("postUrlInput").value.trim();
 
       if (!folder_id) return showToast("اختر مجلداً");
       if (!title) return showToast("أدخل عنوان المنشور");
 
-      const payload = {
-        id: "pst_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-        folder_id,
-        title,
-        description,
-        url,
-        views: 0,
-        user_id: currentUser.id
-      };
+      publishBtn.disabled = true;
+      publishBtn.textContent = "جاري النشر...";
 
-      const { error } = await db.from("posts").insert(payload);
-      if (error) {
-        console.error(error);
-        return showToast("تعذر نشر المحتوى: " + error.message);
+      try {
+        if (mediaFile) {
+          showToast("جاري رفع الملف...");
+          url = await uploadPostMedia(mediaFile);
+        }
+
+        const payload = {
+          id: "pst_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          folder_id,
+          title,
+          description,
+          url,
+          views: 0,
+          user_id: currentUser.id
+        };
+
+        const { error } = await db.from("posts").insert(payload);
+        if (error) {
+          console.error(error);
+          showToast("تعذر نشر المحتوى: " + error.message);
+          return;
+        }
+
+        closeModal("postModal");
+        showToast("تم نشر المحتوى بنجاح");
+        await loadAllData();
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || "حدث خطأ أثناء رفع الملف");
+      } finally {
+        publishBtn.disabled = false;
+        publishBtn.textContent = "نشر الآن";
       }
-
-      closeModal("postModal");
-      showToast("تم نشر المحتوى بنجاح");
-      await loadAllData();
     }
 
     async function deletePost(postId) {
