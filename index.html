@@ -2,870 +2,336 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kumo - منصة النشر ومشاركة الملفات</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kumo — منصة المشاركة والنشر</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #0b1120;
-      --sidebar: #0f172a;
-      --panel: #162033;
-      --panel-hover: #1e293b;
-      --border: #26334d;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #0ea5e9;
-      --primary-2: #2563eb;
-      --success: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --font: 'Cairo', sans-serif;
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #059669;
+      --radius: 14px;
     }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100dvh;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; color: var(--primary); }
+    .badge-live {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: var(--success);
+      border: 1px solid #a7f3d0;
+    }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .user-pill {
       background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
       color: var(--text);
-      font-family: var(--font);
-      overflow: hidden;
     }
 
     .layout {
-      display: flex;
-      width: 100%;
-      height: 100dvh;
+      display: grid;
+      grid-template-columns: 265px 1fr;
+      gap: 18px;
+      max-width: 1280px;
+      margin: 18px auto;
+      padding: 0 16px 36px;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
     }
 
-    .sidebar {
-      width: 255px;
-      background: var(--sidebar);
-      border-left: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      padding: 16px 12px;
-      gap: 12px;
-      flex-shrink: 0;
-      z-index: 30;
-      transition: transform 0.25s ease;
-    }
-
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 4px 8px;
-      font-size: 1.15rem;
-      font-weight: 800;
-    }
-
-    .logo-badge {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--primary), var(--primary-2));
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .user-card {
-      background: var(--panel);
+    .sidebar, .main-card {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .user-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .user-name {
-      font-weight: 800;
-      font-size: 0.9rem;
-    }
-
-    .user-handle {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-
-    .nav-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      flex: 1;
-      overflow-y: auto;
-    }
-
-    .nav-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 10px;
-      color: var(--muted);
-      font-weight: 700;
-      font-size: 0.86rem;
-      cursor: pointer;
-      border: none;
-      background: transparent;
-      font-family: var(--font);
-      text-align: right;
-    }
-
-    .nav-item:hover {
-      background: var(--panel);
-      color: var(--text);
-    }
-
-    .nav-item.active {
-      background: rgba(14, 165, 233, 0.16);
-      color: #38bdf8;
-    }
-
-    .count-pill {
-      font-size: 0.74rem;
-      background: var(--panel);
-      padding: 2px 7px;
-      border-radius: 999px;
-      color: var(--muted);
-    }
-
-    .earnings-mini {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(14, 165, 233, 0.14));
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 14px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .earnings-mini .label {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-
-    .earnings-mini .amount {
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: #34d399;
-    }
-
-    .main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      height: 100dvh;
-    }
-
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 16px;
-      background: var(--sidebar);
-      border-bottom: 1px solid var(--border);
-      flex-shrink: 0;
-      flex-wrap: wrap;
-    }
-
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1;
-      min-width: 200px;
-      max-width: 440px;
-    }
-
-    .menu-btn {
-      display: none;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 10px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-family: var(--font);
-    }
-
-    .search-wrap {
-      flex: 1;
-    }
-
-    .search-wrap input {
-      width: 100%;
-      padding: 9px 14px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 0.85rem;
-      outline: none;
-    }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .btn {
-      padding: 8px 13px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-    }
-
-    .btn:hover {
-      background: var(--panel-hover);
-    }
-
-    .btn.primary {
-      background: linear-gradient(135deg, var(--primary), var(--primary-2));
-      border: none;
-      color: #fff;
-    }
-
-    .btn.success {
-      background: var(--success);
-      border: none;
-      color: #06281e;
-    }
-
-    .btn.danger {
-      background: var(--danger);
-      border: none;
-      color: #fff;
-    }
-
-    .btn.danger-outline {
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
-    .btn.danger-outline:hover {
-      background: rgba(239, 68, 68, 0.14);
-    }
-
-    .content-area {
-      flex: 1;
-      overflow-y: auto;
+      border-radius: var(--radius);
       padding: 16px;
     }
+    .section-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
 
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .stat-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .stat-title {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .stat-val {
-      font-size: 1.2rem;
-      font-weight: 800;
-    }
-
-    .section-bar {
+    .folder-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
+      gap: 6px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-bottom: 6px;
+      border: 1px solid transparent;
+      transition: 0.15s;
     }
+    .folder-item:hover { background: var(--bg); }
+    .folder-item.active { background: #eff6ff; border-color: #bfdbfe; color: var(--primary); font-weight: 700; }
+    .folder-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+    .folder-actions { display: flex; gap: 4px; }
 
-    .breadcrumb {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.9rem;
-      font-weight: 800;
-      flex-wrap: wrap;
-    }
-
-    .active-folder-banner {
-      background: var(--panel);
+    .btn {
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
     }
+    .btn:hover { background: var(--bg); }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.danger { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+    .btn.sm { padding: 4px 8px; font-size: 0.78rem; border-radius: 8px; }
 
-    .active-folder-desc {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-
-    .files-strip {
+    .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
-
-    .folder-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      cursor: pointer;
-    }
-
-    .folder-card:hover, .folder-card.active-folder {
-      border-color: var(--primary);
-      background: var(--panel-hover);
-    }
-
-    .folder-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .folder-name {
-      font-weight: 800;
-      font-size: 0.9rem;
-    }
-
-    .folder-meta {
-      font-size: 0.75rem;
-      color: var(--muted);
-      line-height: 1.4;
-    }
-
-    .folder-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      border-top: 1px solid var(--border);
-      padding-top: 8px;
-      flex-wrap: wrap;
-    }
-
-    .mini-btn {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 4px 8px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: var(--font);
-    }
-
-    .mini-btn:hover {
-      border-color: var(--primary);
-    }
-
-    .mini-btn.danger {
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
-    .posts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 14px;
-    }
-
-    .post-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .post-card:hover {
-      border-color: var(--primary);
-    }
-
-    .post-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.78rem;
-      color: var(--muted);
-      flex-wrap: wrap;
-    }
-
-    .author-tag {
-      background: rgba(14, 165, 233, 0.14);
-      color: #38bdf8;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 700;
-    }
-
-    .folder-tag {
-      background: rgba(245, 158, 11, 0.15);
-      color: #fbbf24;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 700;
-      font-size: 0.73rem;
-    }
-
-    .post-title {
-      font-size: 0.95rem;
-      font-weight: 800;
-      margin: 0;
-    }
-
-    .post-desc {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin: 0;
-      line-height: 1.45;
-    }
-
-    .post-metrics {
-      display: flex;
-      justify-content: space-between;
-      background: var(--bg);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
-
-    .earn-txt {
-      color: #34d399;
-    }
-
-    .post-actions {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .owner-actions {
-      display: flex;
-      gap: 6px;
-      border-top: 1px solid var(--border);
-      padding-top: 8px;
-    }
-
-    .payout-box {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      max-width: 720px;
-    }
-
-    .payout-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 12px;
-    }
-
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .history-item {
+    .stat-box {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .stat-val { font-size: 1.15rem; font-weight: 800; }
+
+    .posts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .post-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: var(--surface);
       display: flex;
-      align-items: center;
+      flex-direction: column;
       justify-content: space-between;
       gap: 10px;
-      font-size: 0.82rem;
-      flex-wrap: wrap;
     }
-
-    .badge-pending {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fbbf24;
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
+    .post-title { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+    .post-desc { font-size: 0.86rem; color: var(--muted); line-height: 1.5; }
+    .post-meta { font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+    .post-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
 
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.78);
+      background: rgba(15, 23, 42, 0.45);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
       z-index: 50;
     }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
+    .modal-backdrop.open { display: flex; }
     .modal {
-      background: var(--panel);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: var(--radius);
       width: 100%;
-      max-width: 440px;
+      max-width: 480px;
       padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      max-height: 90vh;
+      overflow-y: auto;
     }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-weight: 800;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .field label {
-      font-size: 0.78rem;
-      color: var(--muted);
-      font-weight: 700;
-    }
-
+    .modal-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
     .field input, .field textarea, .field select {
-      padding: 9px 11px;
-      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      width: 100%;
+      background: var(--surface);
       color: var(--text);
-      font-family: var(--font);
-      font-size: 0.85rem;
     }
-
-    .choice-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      cursor: pointer;
-      font-size: 0.83rem;
-    }
-
-    .choice-card input {
-      margin-top: 3px;
-    }
-
     .detail-box {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 0.84rem;
-      line-height: 1.5;
+      line-height: 1.6;
+      font-size: 0.9rem;
     }
-
     .toast {
       position: fixed;
       bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
+      left: 18px;
       background: #0f172a;
-      border: 1px solid var(--primary);
-      color: var(--text);
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      z-index: 60;
-      display: none;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s;
+      z-index: 100;
     }
-
-    .toast.show {
-      display: block;
-    }
-
-    @media (max-width: 780px) {
-      .sidebar {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        transform: translateX(100%);
-      }
-      .sidebar.open {
-        transform: translateX(0);
-      }
-      .menu-btn {
-        display: inline-flex;
-      }
-    }
+    .toast.show { opacity: 1; }
+    .empty { text-align: center; padding: 36px 14px; color: var(--muted); font-size: 0.92rem; }
   </style>
 </head>
 <body>
+  <header>
+    <div class="brand">
+      <span>☁️ Kumo</span>
+      <span class="badge-live">متصل بـ Supabase</span>
+    </div>
+    <div class="header-actions">
+      <span class="user-pill" id="currentUserBadge"></span>
+      <button class="btn" onclick="openAccountModal()">👤 الحساب</button>
+      <button class="btn" onclick="openFolderModal()">📁 مجلد جديد</button>
+      <button class="btn primary" onclick="openPostModal()">＋ نشر محتوى</button>
+      <button class="btn" onclick="openWithdrawModal()">💳 السحب</button>
+    </div>
+  </header>
+
   <div class="layout">
-    <aside class="sidebar" id="sidebar">
-      <div class="logo">
-        <div class="logo-badge">☁️</div>
-        <span>Kumo</span>
-      </div>
-
-      <div class="user-card">
-        <div class="user-top">
-          <div>
-            <div class="user-name" id="currentUserName">زائر</div>
-            <div class="user-handle" id="currentUserHandle">@guest</div>
-          </div>
-          <button class="btn" id="btnOpenAuth">حسابي</button>
-        </div>
-      </div>
-
-      <nav class="nav-list">
-        <button class="nav-item active" data-tab="explore">
-          <span>🌐 المنشورات والملفات</span>
-          <span class="count-pill" id="cntAll">0</span>
-        </button>
-        <button class="nav-item" data-tab="mine">
-          <span>👤 منشوراتي</span>
-          <span class="count-pill" id="cntMine">0</span>
-        </button>
-        <button class="nav-item" data-tab="earnings">
-          <span>💰 الأرباح والسحب</span>
-          <span class="count-pill" id="cntWithdraws">0</span>
-        </button>
-      </nav>
-
-      <div class="earnings-mini">
-        <span class="label">الرصيد المتاح للسحب</span>
-        <span class="amount" id="sidebarEarnings">$0.00</span>
-      </div>
+    <aside class="sidebar">
+      <div class="section-title">المجلدات</div>
+      <div id="foldersList"></div>
     </aside>
 
-    <main class="main">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="menu-btn" id="btnMenu">☰</button>
-          <div class="search-wrap">
-            <input type="text" id="searchInput" placeholder="ابحث عن ملف أو منشور أو ناشر..." />
-          </div>
+    <main class="main-card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">إجمالي الدخول</div>
+          <div class="stat-val" id="statViews">0</div>
         </div>
-
-        <div class="topbar-actions">
-          <button class="btn" id="btnOpenFolder">📁 إضافة ملف</button>
-          <button class="btn primary" id="btnOpenPublish">＋ نشر داخل ملف</button>
-          <button class="btn success" id="btnSimulateVisit">👁️ محاكاة دخول (+1)</button>
+        <div class="stat-box">
+          <div class="stat-label">أرباح تقديرية ($2.50 / 1000)</div>
+          <div class="stat-val" id="statEarnings">$0.00</div>
         </div>
-      </header>
-
-      <section class="content-area">
-        <div class="stats-row">
-          <div class="stat-card">
-            <span class="stat-title">إجمالي الدخول / المشاهدات</span>
-            <span class="stat-val" id="statViews">0</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-title">الرصيد المتاح للسحب</span>
-            <span class="stat-val earn-txt" id="statEarnings">$0.00</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-title">إجمالي المسحوب سابقاً</span>
-            <span class="stat-val" id="statWithdrawn">$0.00</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-title">الحد الأدنى للسحب</span>
-            <span class="stat-val">$5.00</span>
-          </div>
+        <div class="stat-box">
+          <div class="stat-label">الحد الأدنى للسحب</div>
+          <div class="stat-val">$5.00</div>
         </div>
-
-        <div id="catalogSection">
-          <div class="section-bar">
-            <div class="breadcrumb" id="breadcrumbBar"></div>
-          </div>
-
-          <div id="activeFolderBanner" class="active-folder-banner" style="display:none;"></div>
-          <div class="files-strip" id="foldersGrid"></div>
-          <div class="posts-grid" id="postsGrid"></div>
+        <div class="stat-box">
+          <div class="stat-label">المجلد الحالي</div>
+          <div class="stat-val" style="font-size:0.95rem;" id="statFolderName">الكل</div>
         </div>
+      </div>
 
-        <div class="payout-box" id="payoutSection" style="display:none;"></div>
-      </section>
+      <div id="postsList" class="posts-grid"></div>
     </main>
   </div>
 
-  <!-- Auth Modal -->
-  <div class="modal-backdrop" id="authModal">
+  <!-- نافذة الحساب -->
+  <div class="modal-backdrop" id="accountModal">
     <div class="modal">
       <div class="modal-head">
-        <span>👤 إنشاء حساب أو تسجيل الدخول في Kumo</span>
-        <button class="btn" onclick="closeModal('authModal')">✕</button>
+        <span>إعدادات الحساب</span>
+        <button class="btn sm" onclick="closeModal('accountModal')">✕</button>
       </div>
       <div class="field">
-        <label>الاسم المعروض للناشر</label>
-        <input type="text" id="authNameInput" placeholder="مثال: أحمد العيسوي" />
+        <label>الاسم الظاهر</label>
+        <input type="text" id="accNameInput" placeholder="مثال: أحمد" />
       </div>
       <div class="field">
-        <label>اسم المستخدم (@handle)</label>
-        <input type="text" id="authHandleInput" placeholder="مثال: ahmed_creator" />
+        <label>المعرّف (@handle)</label>
+        <input type="text" id="accHandleInput" placeholder="مثال: ahmed" />
       </div>
-      <button class="btn primary" id="btnSaveAccount">حفظ والدخول إلى الحساب</button>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" onclick="closeModal('accountModal')">إلغاء</button>
+        <button class="btn primary" onclick="saveAccount()">حفظ الحساب</button>
+      </div>
     </div>
   </div>
 
-  <!-- Add / Edit Folder Modal -->
+  <!-- نافذة المجلد -->
   <div class="modal-backdrop" id="folderModal">
     <div class="modal">
       <div class="modal-head">
-        <span id="folderModalTitle">📁 إضافة ملف / حزمة جديدة</span>
-        <button class="btn" onclick="closeModal('folderModal')">✕</button>
+        <span id="folderModalTitle">إضافة مجلد</span>
+        <button class="btn sm" onclick="closeModal('folderModal')">✕</button>
+      </div>
+      <input type="hidden" id="editFolderId" />
+      <div class="field">
+        <label>اسم المجلد</label>
+        <input type="text" id="folderNameInput" placeholder="مثال: شروحات وملفات" />
       </div>
       <div class="field">
-        <label>اسم الملف أو الحزمة</label>
-        <input type="text" id="folderNameInput" placeholder="مثال: سلسلة المانجو المترجمة" />
+        <label>وصف المجلد</label>
+        <textarea id="folderDescInput" rows="2" placeholder="وصف مختصر للمجلد..."></textarea>
       </div>
-      <div class="field">
-        <label>وصف الملف</label>
-        <textarea id="folderDescInput" rows="3" placeholder="اكتب وصفاً واضحاً لما يحتوي عليه هذا الملف..."></textarea>
-      </div>
-      <button class="btn primary" id="btnCreateFolder">إنشاء الملف</button>
-    </div>
-  </div>
-
-  <!-- Delete Folder Choice Modal -->
-  <div class="modal-backdrop" id="deleteFolderModal">
-    <div class="modal">
-      <div class="modal-head">
-        <span>🗑️ حذف الملف وإدارة محتوياته</span>
-        <button class="btn" onclick="closeModal('deleteFolderModal')">✕</button>
-      </div>
-      <p id="deleteFolderInfo" style="margin:0; font-size:0.84rem; color:var(--muted);"></p>
-
-      <label class="choice-card">
-        <input type="radio" name="folderDeleteAction" value="move" checked />
-        <div>
-          <strong>نقل الملفات والمنشورات داخل الملف العام</strong>
-          <div style="font-size:0.76rem; color:var(--muted);">يتم حذف هذا الملف ونقل كل ما بداخله إلى (الملف العام) دون فقدان المحتوى.</div>
-        </div>
-      </label>
-
-      <label class="choice-card">
-        <input type="radio" name="folderDeleteAction" value="delete_all" />
-        <div>
-          <strong>حذف الملف مع كل ما بداخله نهائياً</strong>
-          <div style="font-size:0.76rem; color:#fca5a5;">يتم حذف الملف وجميع المنشورات المرتبطة به نهائياً.</div>
-        </div>
-      </label>
-
-      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:4px;">
-        <button class="btn" onclick="closeModal('deleteFolderModal')">إلغاء</button>
-        <button class="btn danger" id="btnConfirmDeleteFolder">تأكيد الحذف</button>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" onclick="closeModal('folderModal')">إلغاء</button>
+        <button class="btn primary" onclick="saveFolder()">حفظ المجلد</button>
       </div>
     </div>
   </div>
 
-  <!-- Publish / Edit Inside Folder Modal -->
-  <div class="modal-backdrop" id="publishModal">
+  <!-- نافذة نشر / تعديل منشور -->
+  <div class="modal-backdrop" id="postModal">
     <div class="modal">
       <div class="modal-head">
-        <span id="publishModalTitle">📤 نشر محتوى داخل ملف</span>
-        <button class="btn" onclick="closeModal('publishModal')">✕</button>
+        <span id="postModalTitle">نشر محتوى جديد</span>
+        <button class="btn sm" onclick="closeModal('postModal')">✕</button>
       </div>
-      <div class="field" id="folderSelectWrap">
-        <label>اختر الملف الذي ستنشر بداخله</label>
+      <input type="hidden" id="editPostId" />
+      <div class="field">
+        <label>العنوان</label>
+        <input type="text" id="postTitleInput" placeholder="عنوان المنشور أو الملف" />
+      </div>
+      <div class="field">
+        <label>المجلد</label>
         <select id="postFolderSelect"></select>
       </div>
       <div class="field">
-        <label>عنوان المنشور</label>
-        <input type="text" id="postTitleInput" placeholder="مثال: الفصل 12 - صفحة 1 إلى 20" />
+        <label>اسم الملف / الرابط المرفق</label>
+        <input type="text" id="postFileInput" placeholder="مثال: guide.pdf أو رابط خارجي" />
       </div>
       <div class="field">
-        <label>وصف المنشور أو رابط خارجي</label>
-        <textarea id="postDescInput" rows="3" placeholder="اكتب وصفاً أو ضع رابط التحميل/المشاهدة..."></textarea>
+        <label>الوصف / المحتوى</label>
+        <textarea id="postDescInput" rows="4" placeholder="اكتب تفاصيل المحتوى هنا..."></textarea>
       </div>
-      <div class="field" id="fileFieldWrap">
-        <label>إرفاق ملف (اختياري)</label>
-        <input type="file" id="postFileInput" />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" onclick="closeModal('postModal')">إلغاء</button>
+        <button class="btn primary" onclick="savePost()">نشر</button>
       </div>
-      <button class="btn primary" id="btnCreatePost">نشر داخل الملف</button>
     </div>
   </div>
 
-  <!-- Post Detail Modal -->
+  <!-- نافذة تفاصيل المنشور (+1 دخول) -->
   <div class="modal-backdrop" id="detailModal">
     <div class="modal">
       <div class="modal-head">
         <span id="detailTitle">تفاصيل المنشور</span>
-        <button class="btn" onclick="closeModal('detailModal')">✕</button>
+        <button class="btn sm" onclick="closeModal('detailModal')">✕</button>
       </div>
       <div class="detail-box" id="detailBody"></div>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
@@ -875,642 +341,466 @@
     </div>
   </div>
 
+  <!-- نافذة السحب -->
+  <div class="modal-backdrop" id="withdrawModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>طلبات السحب (الحد الأدنى $5.00)</span>
+        <button class="btn sm" onclick="closeModal('withdrawModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>المبلغ المطلوب ($)</label>
+        <input type="number" id="withdrawAmountInput" step="0.01" min="5" placeholder="5.00" />
+      </div>
+      <div class="field">
+        <label>وسيلة الدفع</label>
+        <select id="withdrawMethodInput">
+          <option value="PayPal">PayPal</option>
+          <option value="USDT (TRC20)">USDT (TRC20)</option>
+          <option value="تحويل بنكي / محفظة">تحويل بنكي / محفظة</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>بيانات الحساب / المحفظة</label>
+        <input type="text" id="withdrawAccountInput" placeholder="البريد أو رقم الحساب" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" onclick="submitWithdrawal()">إرسال طلب السحب</button>
+      </div>
+      <div class="section-title" style="margin-top:8px;">السجل السابق</div>
+      <div id="withdrawalsHistory"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
-    const DB_KEY = "kumo_creators_platform_v7";
-    const CPM = 2.50;
-    const MIN_WITHDRAW = 5.00;
+    const SUPABASE_URL = "https://nnzwgkkbrebqcyimfvmw.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uendna2ticmVicWN5aW1mdm13Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMTc4MDMsImV4cCI6MjExMTc5MzgwM30.J-dfV3KuUQw0lNS-TJrMCnaUKWbaL8youP-3p-64Cvo";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const initialData = {
-      currentUser: { name: "أحمد", handle: "ahmed_kumo" },
-      tab: "explore",
-      activeFolderId: null,
-      editingFolderId: null,
-      pendingDeleteFolderId: null,
-      search: "",
-      editingPostId: null,
-      activeDetailPostId: null,
-      folders: [
-        {
-          id: "fld_general",
-          name: "الملف العام",
-          desc: "ملف افتراضي للمنشورات العامة والملفات المنقولة.",
-          ownerHandle: "ahmed_kumo"
-        },
-        {
-          id: "fld_manga",
-          name: "مجلد المانجو المترجمة",
-          desc: "فصول مانجو منسقة وجاهزة للقراءة مع وصف كامل لكل فصل.",
-          ownerHandle: "ahmed_kumo"
-        }
-      ],
-      posts: [
-        {
-          id: "p_1",
-          folderId: "fld_manga",
-          title: "الفصل الأول - النسخة العربية (PDF)",
-          desc: "ترجمة كاملة مع مراجعة للنصوص وصفحات عالية الوضوح.",
-          authorName: "أحمد",
-          authorHandle: "ahmed_kumo",
-          fileName: "chapter_01_ar.pdf",
-          views: 2400,
-          date: "2026-12-02"
-        },
-        {
-          id: "p_2",
-          folderId: "fld_general",
-          title: "مجموعة خلفيات داكنة بدقة 4K",
-          desc: "مجموعة مختارة للشاشات والهواتف بتصميم حديث.",
-          authorName: "سارة",
-          authorHandle: "sara_art",
-          fileName: "dark_4k_pack.zip",
-          views: 1280,
-          date: "2026-12-01"
-        }
-      ],
-      withdrawals: []
+    const CPM_RATE = 2.50;
+    const MIN_WITHDRAW = 5.00;
+    const GENERAL_FOLDER_ID = "general";
+
+    let state = {
+      user: loadUser(),
+      folders: [],
+      posts: [],
+      withdrawals: [],
+      selectedFolderId: "all"
     };
 
-    let db = JSON.parse(localStorage.getItem(DB_KEY) || "null") || initialData;
-    if (!Array.isArray(db.folders)) db.folders = initialData.folders;
-    if (!Array.isArray(db.posts)) db.posts = initialData.posts;
-    if (!Array.isArray(db.withdrawals)) db.withdrawals = [];
-
-    function saveDb() {
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+    function loadUser() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("kumo_user"));
+        if (saved && saved.handle) return saved;
+      } catch (_) {}
+      const def = { name: "ناشر Kumo", handle: "publisher" };
+      localStorage.setItem("kumo_user", JSON.stringify(def));
+      return def;
     }
 
     function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => t.classList.remove("show"), 2600);
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2600);
     }
 
-    function calcGrossEarnings(views) {
-      return (views / 1000) * CPM;
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function escapeHtml(str = "") {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
-    function getBalances() {
-      const totalViews = db.posts.reduce((acc, p) => acc + (p.views || 0), 0);
-      const gross = calcGrossEarnings(totalViews);
-      const withdrawn = db.withdrawals.reduce((acc, w) => acc + (Number(w.amount) || 0), 0);
-      const available = Math.max(0, gross - withdrawn);
-      return { totalViews, gross, withdrawn, available };
-    }
-
-    function getFolderName(folderId) {
-      const f = db.folders.find((x) => x.id === folderId);
-      return f ? f.name : "الملف العام";
-    }
-
-    function ensureGeneralFolder() {
-      let gen = db.folders.find((f) => f.id === "fld_general");
-      if (!gen) {
-        gen = {
-          id: "fld_general",
-          name: "الملف العام",
-          desc: "ملف افتراضي للمنشورات العامة والملفات المنقولة.",
-          ownerHandle: db.currentUser.handle
-        };
-        db.folders.unshift(gen);
-      }
-      return gen;
-    }
-
-    function openModal(id) {
-      document.getElementById(id).classList.add("open");
-    }
-
-    function closeModal(id) {
-      document.getElementById(id).classList.remove("open");
-    }
-
-    function populateFolderSelect(selectedId) {
-      ensureGeneralFolder();
-      const sel = document.getElementById("postFolderSelect");
-      sel.innerHTML = db.folders.map((f) => `<option value="${f.id}">${f.name}</option>`).join("");
-      sel.value = selectedId && db.folders.some((f) => f.id === selectedId) ? selectedId : db.folders[0].id;
-    }
-
-    function selectFolder(folderId) {
-      db.activeFolderId = folderId;
-      saveDb();
-      render();
-    }
-
-    function openEditFolder(event, folderId) {
-      event.stopPropagation();
-      const folder = db.folders.find((f) => f.id === folderId);
-      if (!folder) return;
-      db.editingFolderId = folderId;
-      document.getElementById("folderModalTitle").textContent = "✏️ تعديل بيانات الملف";
-      document.getElementById("folderNameInput").value = folder.name;
-      document.getElementById("folderDescInput").value = folder.desc || "";
-      document.getElementById("btnCreateFolder").textContent = "حفظ تعديل الملف";
-      openModal("folderModal");
-    }
-
-    function deleteFolder(event, folderId) {
-      event.stopPropagation();
-      if (folderId === "fld_general") {
-        showToast("لا يمكن حذف الملف العام الافتراضي");
-        return;
-      }
-      const folder = db.folders.find((f) => f.id === folderId);
-      if (!folder) return;
-
-      const innerCount = db.posts.filter((p) => p.folderId === folderId).length;
-      if (innerCount === 0) {
-        db.folders = db.folders.filter((f) => f.id !== folderId);
-        if (db.activeFolderId === folderId) db.activeFolderId = null;
-        saveDb();
-        render();
-        showToast(`تم حذف الملف الفارغ "${folder.name}"`);
-        return;
-      }
-
-      db.pendingDeleteFolderId = folderId;
-      document.getElementById("deleteFolderInfo").textContent =
-        `الملف "${folder.name}" يحتوي على (${innerCount}) عنصر/منشور بداخله. اختر الإجراء المطلوب:`;
-      const moveRadio = document.querySelector('input[name="folderDeleteAction"][value="move"]');
-      if (moveRadio) moveRadio.checked = true;
-      openModal("deleteFolderModal");
-    }
-
-    document.getElementById("btnConfirmDeleteFolder").onclick = () => {
-      const folderId = db.pendingDeleteFolderId;
-      if (!folderId) return;
-      const folder = db.folders.find((f) => f.id === folderId);
-      const selectedAction = document.querySelector('input[name="folderDeleteAction"]:checked')?.value || "move";
-
-      if (selectedAction === "move") {
-        const gen = ensureGeneralFolder();
-        db.posts.forEach((p) => {
-          if (p.folderId === folderId) {
-            p.folderId = gen.id;
-          }
+    async function ensureGeneralFolder() {
+      const { data, error } = await db.from("folders").select("*").eq("id", GENERAL_FOLDER_ID);
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        const { error: insErr } = await db.from("folders").insert({
+          id: GENERAL_FOLDER_ID,
+          name: "مجلد عام",
+          description: "المجلد الافتراضي للملفات والمنشورات",
+          owner_handle: "system"
         });
-        showToast(`تم حذف "${folder?.name || "الملف"}" ونقل محتوياته إلى الملف العام`);
-      } else {
-        db.posts = db.posts.filter((p) => p.folderId !== folderId);
-        showToast(`تم حذف "${folder?.name || "الملف"}" وجميع محتوياته نهائياً`);
+        if (insErr) throw insErr;
       }
+    }
 
-      db.folders = db.folders.filter((f) => f.id !== folderId);
-      if (db.activeFolderId === folderId) {
-        db.activeFolderId = null;
+    async function refreshAll() {
+      try {
+        await ensureGeneralFolder();
+        const [fRes, pRes, wRes] = await Promise.all([
+          db.from("folders").select("*"),
+          db.from("posts").select("*"),
+          db.from("withdrawals").select("*")
+        ]);
+        if (fRes.error) throw fRes.error;
+        if (pRes.error) throw pRes.error;
+        if (wRes.error) throw wRes.error;
+
+        state.folders = fRes.data || [];
+        state.posts = pRes.data || [];
+        state.withdrawals = wRes.data || [];
+        renderUI();
+      } catch (err) {
+        console.error(err);
+        showToast("تعذر تحميل البيانات من Supabase");
       }
-      db.pendingDeleteFolderId = null;
-      saveDb();
-      closeModal("deleteFolderModal");
-      render();
-    };
+    }
 
-    function renderPayoutSection(bal) {
-      const box = document.getElementById("payoutSection");
-      const canWithdraw = bal.available >= MIN_WITHDRAW;
+    function renderUI() {
+      document.getElementById("currentUserBadge").textContent = `${state.user.name} (@${state.user.handle})`;
 
-      const historyHtml = db.withdrawals.length
-        ? db.withdrawals.map((w) => `
-            <div class="history-item">
-              <div>
-                <strong>$${Number(w.amount).toFixed(2)}</strong> — ${w.method} (${w.account})
-              </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="color:var(--muted); font-size:0.75rem;">${w.date}</span>
-                <span class="badge-pending">${w.status}</span>
-              </div>
-            </div>
-          `).join("")
-        : `<div style="color:var(--muted); font-size:0.82rem;">لا توجد طلبات سحب مسجلة حتى الآن.</div>`;
-
-      box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <h3 style="margin:0; font-size:1rem;">💳 سحب أرباح الناشر</h3>
-          <span style="font-size:0.82rem; color:var(--muted);">الحد الأدنى للسحب: <strong>$${MIN_WITHDRAW.toFixed(2)}</strong></span>
-        </div>
-
-        <div class="payout-grid">
-          <div class="field">
-            <label>مبلغ السحب ($)</label>
-            <input type="number" id="withdrawAmount" step="0.01" min="${MIN_WITHDRAW}" max="${bal.available.toFixed(2)}" value="${bal.available >= MIN_WITHDRAW ? bal.available.toFixed(2) : ""}" placeholder="مثال: 5.00" />
-          </div>
-          <div class="field">
-            <label>وسيلة السحب / المحفظة</label>
-            <select id="withdrawMethod">
-              <option value="زين كاش">زين كاش</option>
-              <option value="آسيا حوالة">آسيا حوالة</option>
-              <option value="PayPal">PayPal</option>
-              <option value="USDT">USDT</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>رقم المحفظة أو الحساب</label>
-            <input type="text" id="withdrawAccount" placeholder="أدخل رقم الحساب أو المحفظة" />
-          </div>
-        </div>
-
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <span style="font-size:0.8rem; color:${canWithdraw ? "#34d399" : "#fbbf24"};">
-            ${canWithdraw
-              ? `رصيدك المتاح للسحب: $${bal.available.toFixed(2)}`
-              : `تحتاج إلى $${Math.max(0, MIN_WITHDRAW - bal.available).toFixed(2)} إضافية للوصول إلى الحد الأدنى للسحب.`}
-          </span>
-          <button class="btn success" id="btnSubmitWithdraw" ${canWithdraw ? "" : "disabled style='opacity:0.5; cursor:not-allowed;'"}>
-            تأكيد طلب السحب
-          </button>
-        </div>
-
-        <div style="border-top:1px solid var(--border); padding-top:12px;">
-          <div style="font-size:0.86rem; font-weight:800; margin-bottom:8px;">سجل طلبات السحب</div>
-          <div class="history-list">${historyHtml}</div>
+      const foldersEl = document.getElementById("foldersList");
+      const allActive = state.selectedFolderId === "all" ? "active" : "";
+      let html = `
+        <div class="folder-item ${allActive}" onclick="selectFolder('all')">
+          <span class="folder-name">🌐 كل المنشورات (${state.posts.length})</span>
         </div>
       `;
 
-      const submitBtn = document.getElementById("btnSubmitWithdraw");
-      if (submitBtn) {
-        submitBtn.onclick = () => {
-          const currentBal = getBalances();
-          const amount = Number(document.getElementById("withdrawAmount").value);
-          const method = document.getElementById("withdrawMethod").value;
-          const account = document.getElementById("withdrawAccount").value.trim();
+      state.folders.forEach(f => {
+        const count = state.posts.filter(p => p.folder_id === f.id).length;
+        const active = state.selectedFolderId === f.id ? "active" : "";
+        const isGeneral = f.id === GENERAL_FOLDER_ID;
+        html += `
+          <div class="folder-item ${active}" onclick="selectFolder('${escapeHtml(f.id)}')">
+            <span class="folder-name">📁 ${escapeHtml(f.name)} (${count})</span>
+            ${!isGeneral ? `
+              <div class="folder-actions" onclick="event.stopPropagation()">
+                <button class="btn sm" onclick="editFolder('${escapeHtml(f.id)}')">✏️</button>
+                <button class="btn sm danger" onclick="deleteFolder('${escapeHtml(f.id)}')">🗑️</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      });
+      foldersEl.innerHTML = html;
 
-          if (!account) {
-            showToast("أدخل رقم الحساب أو المحفظة أولاً");
-            return;
-          }
-          if (isNaN(amount) || amount < MIN_WITHDRAW) {
-            showToast(`الحد الأدنى للسحب هو $${MIN_WITHDRAW.toFixed(2)}`);
-            return;
-          }
-          if (amount > currentBal.available + 0.0001) {
-            showToast("المبلغ المطلوب أكبر من الرصيد المتاح");
-            return;
-          }
+      const filteredPosts = state.selectedFolderId === "all"
+        ? state.posts
+        : state.posts.filter(p => p.folder_id === state.selectedFolderId);
 
-          db.withdrawals.unshift({
-            id: "w_" + Date.now(),
-            amount: Number(amount.toFixed(2)),
-            method,
-            account,
-            status: "قيد المراجعة",
+      const totalViews = filteredPosts.reduce((sum, p) => sum + Number(p.views || 0), 0);
+      const earnings = (totalViews / 1000) * CPM_RATE;
+
+      document.getElementById("statViews").textContent = totalViews.toLocaleString();
+      document.getElementById("statEarnings").textContent = `$${earnings.toFixed(2)}`;
+
+      const currentFolder = state.folders.find(f => f.id === state.selectedFolderId);
+      document.getElementById("statFolderName").textContent = state.selectedFolderId === "all"
+        ? "الكل"
+        : (currentFolder ? currentFolder.name : "مجلد");
+
+      const postsEl = document.getElementById("postsList");
+      if (filteredPosts.length === 0) {
+        postsEl.innerHTML = `<div class="empty">لا توجد منشورات في هذا القسم بعد. ابدأ بإضافة منشور جديد.</div>`;
+        return;
+      }
+
+      postsEl.innerHTML = filteredPosts.map(p => {
+        const folder = state.folders.find(f => f.id === p.folder_id);
+        return `
+          <article class="post-card">
+            <div>
+              <div class="post-title">${escapeHtml(p.title)}</div>
+              <div class="post-desc">${escapeHtml(p.description || "")}</div>
+            </div>
+            <div>
+              <div class="post-meta" style="margin-bottom:8px;">
+                <span>📁 ${escapeHtml(folder ? folder.name : "عام")}</span>
+                <span>👁️ ${Number(p.views || 0)}</span>
+                <span>👤 @${escapeHtml(p.author_handle)}</span>
+                ${p.file_name ? `<span>📎 ${escapeHtml(p.file_name)}</span>` : ""}
+              </div>
+              <div class="post-actions">
+                <button class="btn sm primary" onclick="openPostDetail('${escapeHtml(p.id)}')">فتح / دخول (+1)</button>
+                <button class="btn sm" onclick="copyPostLink('${escapeHtml(p.id)}')">🔗 رابط</button>
+                <button class="btn sm" onclick="editPost('${escapeHtml(p.id)}')">تعديل</button>
+                <button class="btn sm danger" onclick="deletePost('${escapeHtml(p.id)}')">حذف</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function selectFolder(id) {
+      state.selectedFolderId = id;
+      renderUI();
+    }
+
+    function openAccountModal() {
+      document.getElementById("accNameInput").value = state.user.name;
+      document.getElementById("accHandleInput").value = state.user.handle;
+      openModal("accountModal");
+    }
+
+    function saveAccount() {
+      const name = document.getElementById("accNameInput").value.trim() || "ناشر Kumo";
+      const handle = (document.getElementById("accHandleInput").value.trim() || "publisher").replace(/^@+/, "");
+      state.user = { name, handle };
+      localStorage.setItem("kumo_user", JSON.stringify(state.user));
+      closeModal("accountModal");
+      renderUI();
+      showToast("تم تحديث بيانات الحساب");
+    }
+
+    function openFolderModal(folder = null) {
+      document.getElementById("editFolderId").value = folder ? folder.id : "";
+      document.getElementById("folderModalTitle").textContent = folder ? "تعديل مجلد" : "إضافة مجلد";
+      document.getElementById("folderNameInput").value = folder ? folder.name : "";
+      document.getElementById("folderDescInput").value = folder ? (folder.description || "") : "";
+      openModal("folderModal");
+    }
+
+    function editFolder(id) {
+      const folder = state.folders.find(f => f.id === id);
+      if (folder) openFolderModal(folder);
+    }
+
+    async function saveFolder() {
+      const id = document.getElementById("editFolderId").value;
+      const name = document.getElementById("folderNameInput").value.trim();
+      const description = document.getElementById("folderDescInput").value.trim();
+      if (!name) return showToast("يرجى إدخال اسم المجلد");
+
+      try {
+        if (id) {
+          const { error } = await db.from("folders").update({ name, description }).eq("id", id);
+          if (error) throw error;
+          showToast("تم تعديل المجلد");
+        } else {
+          const newId = "fld_" + Date.now();
+          const { error } = await db.from("folders").insert({
+            id: newId,
+            name,
+            description,
+            owner_handle: state.user.handle
+          });
+          if (error) throw error;
+          showToast("تم إنشاء المجلد");
+        }
+        closeModal("folderModal");
+        await refreshAll();
+      } catch (err) {
+        console.error(err);
+        showToast("حدث خطأ أثناء حفظ المجلد");
+      }
+    }
+
+    async function deleteFolder(id) {
+      if (id === GENERAL_FOLDER_ID) return;
+      const moveToGeneral = confirm("هل تريد نقل منشورات هذا المجلد إلى (مجلد عام)؟\nاضغط موافق للنقل، أو إلغاء لحذف المنشورات نهائياً.");
+
+      try {
+        if (moveToGeneral) {
+          const { error: moveErr } = await db.from("posts").update({ folder_id: GENERAL_FOLDER_ID }).eq("folder_id", id);
+          if (moveErr) throw moveErr;
+        } else {
+          const { error: delPostsErr } = await db.from("posts").delete().eq("folder_id", id);
+          if (delPostsErr) throw delPostsErr;
+        }
+
+        const { error: delFolderErr } = await db.from("folders").delete().eq("id", id);
+        if (delFolderErr) throw delFolderErr;
+
+        if (state.selectedFolderId === id) state.selectedFolderId = "all";
+        await refreshAll();
+        showToast("تم حذف المجلد وتحديث المحتوى");
+      } catch (err) {
+        console.error(err);
+        showToast("تعذر حذف المجلد");
+      }
+    }
+
+    function openPostModal(post = null) {
+      const select = document.getElementById("postFolderSelect");
+      select.innerHTML = state.folders.map(f =>
+        `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`
+      ).join("");
+
+      document.getElementById("editPostId").value = post ? post.id : "";
+      document.getElementById("postModalTitle").textContent = post ? "تعديل منشور" : "نشر محتوى جديد";
+      document.getElementById("postTitleInput").value = post ? post.title : "";
+      document.getElementById("postFileInput").value = post ? (post.file_name || "") : "";
+      document.getElementById("postDescInput").value = post ? (post.description || "") : "";
+
+      if (post) {
+        select.value = post.folder_id;
+      } else if (state.selectedFolderId !== "all") {
+        select.value = state.selectedFolderId;
+      } else {
+        select.value = GENERAL_FOLDER_ID;
+      }
+
+      openModal("postModal");
+    }
+
+    function editPost(id) {
+      const post = state.posts.find(p => p.id === id);
+      if (post) openPostModal(post);
+    }
+
+    async function savePost() {
+      const id = document.getElementById("editPostId").value;
+      const title = document.getElementById("postTitleInput").value.trim();
+      const folder_id = document.getElementById("postFolderSelect").value || GENERAL_FOLDER_ID;
+      const file_name = document.getElementById("postFileInput").value.trim();
+      const description = document.getElementById("postDescInput").value.trim();
+
+      if (!title) return showToast("يرجى كتابة عنوان للمنشور");
+
+      try {
+        if (id) {
+          const { error } = await db.from("posts").update({
+            title,
+            folder_id,
+            file_name,
+            description
+          }).eq("id", id);
+          if (error) throw error;
+          showToast("تم تحديث المنشور");
+        } else {
+          const { error } = await db.from("posts").insert({
+            id: "pst_" + Date.now(),
+            folder_id,
+            title,
+            description,
+            author_name: state.user.name,
+            author_handle: state.user.handle,
+            file_name,
+            views: 0,
             date: new Date().toISOString().slice(0, 10)
           });
-
-          saveDb();
-          render();
-          showToast(`تم تسجيل طلب سحب بقيمة $${amount.toFixed(2)} وخصمه من الرصيد`);
-        };
+          if (error) throw error;
+          showToast("تم نشر المحتوى بنجاح");
+        }
+        closeModal("postModal");
+        await refreshAll();
+      } catch (err) {
+        console.error(err);
+        showToast("حدث خطأ أثناء حفظ المنشور");
       }
     }
 
-    function render() {
-      document.getElementById("currentUserName").textContent = db.currentUser.name;
-      document.getElementById("currentUserHandle").textContent = "@" + db.currentUser.handle.replace(/^@/, "");
-
-      const minePosts = db.posts.filter((p) => p.authorHandle === db.currentUser.handle);
-      const bal = getBalances();
-
-      document.getElementById("cntAll").textContent = db.posts.length;
-      document.getElementById("cntMine").textContent = minePosts.length;
-      document.getElementById("cntWithdraws").textContent = db.withdrawals.length;
-
-      document.getElementById("statViews").textContent = bal.totalViews.toLocaleString();
-      document.getElementById("statEarnings").textContent = "$" + bal.available.toFixed(2);
-      document.getElementById("statWithdrawn").textContent = "$" + bal.withdrawn.toFixed(2);
-      document.getElementById("sidebarEarnings").textContent = "$" + bal.available.toFixed(2);
-
-      const catalogSection = document.getElementById("catalogSection");
-      const payoutSection = document.getElementById("payoutSection");
-
-      if (db.tab === "earnings") {
-        catalogSection.style.display = "none";
-        payoutSection.style.display = "flex";
-        renderPayoutSection(bal);
-        return;
+    async function deletePost(id) {
+      if (!confirm("هل أنت متأكد من حذف هذا المنشور؟")) return;
+      try {
+        const { error } = await db.from("posts").delete().eq("id", id);
+        if (error) throw error;
+        await refreshAll();
+        showToast("تم حذف المنشور");
+      } catch (err) {
+        console.error(err);
+        showToast("تعذر حذف المنشور");
       }
-
-      catalogSection.style.display = "block";
-      payoutSection.style.display = "none";
-
-      const crumbBar = document.getElementById("breadcrumbBar");
-      const activeBanner = document.getElementById("activeFolderBanner");
-      const activeFolderObj = db.activeFolderId ? db.folders.find((f) => f.id === db.activeFolderId) : null;
-
-      if (activeFolderObj) {
-        const canManageActive = activeFolderObj.ownerHandle === db.currentUser.handle;
-        crumbBar.innerHTML = `
-          <button class="btn" onclick="selectFolder(null)">← جميع الملفات</button>
-          <span>/</span>
-          <span>📁 ${activeFolderObj.name}</span>
-        `;
-        activeBanner.style.display = "flex";
-        activeBanner.innerHTML = `
-          <div>
-            <div style="font-weight:800; font-size:0.95rem;">📁 ${activeFolderObj.name} <span class="folder-meta">(@${activeFolderObj.ownerHandle})</span></div>
-            <div class="active-folder-desc">${activeFolderObj.desc || "لا يوجد وصف لهذا الملف بعد."}</div>
-          </div>
-          ${canManageActive ? `
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn" onclick="openEditFolder(event, '${activeFolderObj.id}')">✏️ تعديل الملف</button>
-              ${activeFolderObj.id !== "fld_general" ? `<button class="btn danger-outline" onclick="deleteFolder(event, '${activeFolderObj.id}')">🗑️ حذف الملف</button>` : ""}
-            </div>
-          ` : ""}
-        `;
-      } else {
-        crumbBar.innerHTML = `<span>📁 الملفات والحزم المنشورة</span>`;
-        activeBanner.style.display = "none";
-      }
-
-      const foldersGrid = document.getElementById("foldersGrid");
-      if (db.tab === "explore" && !db.search.trim()) {
-        foldersGrid.style.display = "grid";
-        foldersGrid.innerHTML = db.folders.map((f) => {
-          const count = db.posts.filter((p) => p.folderId === f.id).length;
-          const isActive = db.activeFolderId === f.id;
-          const isOwner = f.ownerHandle === db.currentUser.handle;
-          return `
-            <div class="folder-card ${isActive ? "active-folder" : ""}" onclick="selectFolder('${f.id}')">
-              <div class="folder-top">
-                <span class="folder-name">📁 ${f.name}</span>
-                <span class="count-pill">${count} منشور</span>
-              </div>
-              <div class="folder-meta">${f.desc || "ملف للنشر والمشاركة"}</div>
-              <div class="folder-actions" onclick="event.stopPropagation()">
-                <span class="folder-meta">@${f.ownerHandle}</span>
-                ${isOwner ? `
-                  <div style="display:flex; gap:4px;">
-                    <button class="mini-btn" onclick="openEditFolder(event, '${f.id}')">✏️ تعديل</button>
-                    ${f.id !== "fld_general" ? `<button class="mini-btn danger" onclick="deleteFolder(event, '${f.id}')">🗑️ حذف</button>` : ""}
-                  </div>
-                ` : ""}
-              </div>
-            </div>
-          `;
-        }).join("");
-      } else {
-        foldersGrid.style.display = "none";
-      }
-
-      const q = db.search.trim().toLowerCase();
-      let list = db.tab === "mine" ? minePosts : db.posts;
-      if (db.activeFolderId && db.tab === "explore" && !q) {
-        list = list.filter((p) => p.folderId === db.activeFolderId);
-      }
-      if (q) {
-        list = list.filter((p) =>
-          p.title.toLowerCase().includes(q) ||
-          (p.desc || "").toLowerCase().includes(q) ||
-          p.authorName.toLowerCase().includes(q) ||
-          getFolderName(p.folderId).toLowerCase().includes(q)
-        );
-      }
-
-      const grid = document.getElementById("postsGrid");
-      if (!list.length) {
-        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:var(--muted);">لا توجد منشورات داخل هذا الملف حالياً. اضغط "＋ نشر داخل ملف" لإضافة أول منشور.</div>`;
-        return;
-      }
-
-      grid.innerHTML = "";
-      list.forEach((post) => {
-        const earn = calcGrossEarnings(post.views || 0);
-        const isOwner = post.authorHandle === db.currentUser.handle;
-        const card = document.createElement("div");
-        card.className = "post-card";
-        card.innerHTML = `
-          <div class="post-head">
-            <span class="author-tag">@${post.authorHandle}</span>
-            <span class="folder-tag">📁 ${getFolderName(post.folderId)}</span>
-          </div>
-          <h3 class="post-title">${post.title}</h3>
-          <p class="post-desc">${post.desc || "بدون وصف إضافي"}</p>
-          ${post.fileName ? `<div style="font-size:0.76rem; color:#38bdf8;">📎 ملف مرفق: ${post.fileName}</div>` : ""}
-          <div class="post-metrics">
-            <span>👁️ ${post.views} دخول</span>
-            <span class="earn-txt">💵 $${earn.toFixed(2)}</span>
-          </div>
-          <div class="post-actions">
-            <button class="btn primary" onclick="enterPost('${post.id}')">فتح / دخول (+1)</button>
-            <button class="btn" onclick="copyPostLink('${post.id}')">🔗 نسخ الرابط</button>
-          </div>
-          ${isOwner ? `
-            <div class="owner-actions">
-              <button class="btn" style="flex:1; justify-content:center;" onclick="openEditPost('${post.id}')">✏️ تعديل</button>
-              <button class="btn danger-outline" style="flex:1; justify-content:center;" onclick="deletePost('${post.id}')">🗑️ حذف</button>
-            </div>
-          ` : ""}
-        `;
-        grid.appendChild(card);
-      });
     }
 
-    function enterPost(id) {
-      const post = db.posts.find((p) => p.id === id);
+    async function openPostDetail(id) {
+      const post = state.posts.find(p => p.id === id);
       if (!post) return;
-      post.views = (post.views || 0) + 1;
-      db.activeDetailPostId = post.id;
-      saveDb();
-      render();
+
+      const nextViews = Number(post.views || 0) + 1;
+      try {
+        const { error } = await db.from("posts").update({ views: nextViews }).eq("id", id);
+        if (error) throw error;
+        post.views = nextViews;
+      } catch (err) {
+        console.error(err);
+      }
 
       document.getElementById("detailTitle").textContent = post.title;
       document.getElementById("detailBody").innerHTML = `
-        <div><strong>الملف:</strong> 📁 ${getFolderName(post.folderId)}</div>
-        <div><strong>الناشر:</strong> @${post.authorHandle} (${post.authorName})</div>
-        <div><strong>الوصف:</strong> ${post.desc || "بدون وصف إضافي"}</div>
-        ${post.fileName ? `<div><strong>الملف المرفق:</strong> ${post.fileName}</div>` : ""}
-        <div><strong>عدد مرات الدخول الآن:</strong> ${post.views} دخول (+1 جديد)</div>
-        <div><strong>الأرباح التقديرية للمنشور:</strong> <span class="earn-txt">$${calcGrossEarnings(post.views).toFixed(2)}</span></div>
+        <p style="margin-bottom:8px;">${escapeHtml(post.description || "بدون وصف")}</p>
+        <div class="post-meta">
+          <span>👤 ${escapeHtml(post.author_name)} (@${escapeHtml(post.author_handle)})</span>
+          <span>👁️ الدخول: ${nextViews}</span>
+          <span>📅 ${escapeHtml(post.date)}</span>
+          ${post.file_name ? `<span>📎 ${escapeHtml(post.file_name)}</span>` : ""}
+        </div>
       `;
+      document.getElementById("btnDetailCopy").onclick = () => copyPostLink(id);
+
       openModal("detailModal");
-    }
-
-    function openEditPost(id) {
-      const post = db.posts.find((p) => p.id === id);
-      if (!post) return;
-      db.editingPostId = id;
-      document.getElementById("publishModalTitle").textContent = "✏️ تعديل المنشور";
-      populateFolderSelect(post.folderId);
-      document.getElementById("folderSelectWrap").style.display = "flex";
-      document.getElementById("postTitleInput").value = post.title;
-      document.getElementById("postDescInput").value = post.desc || "";
-      document.getElementById("fileFieldWrap").style.display = "none";
-      document.getElementById("btnCreatePost").textContent = "حفظ التعديلات";
-      openModal("publishModal");
-    }
-
-    function deletePost(id) {
-      db.posts = db.posts.filter((p) => p.id !== id);
-      saveDb();
-      render();
-      showToast("تم حذف المنشور");
+      renderUI();
     }
 
     function copyPostLink(id) {
-      const url = `${location.origin}${location.pathname}?post=${id}`;
-      navigator.clipboard?.writeText(url);
-      showToast("تم نسخ رابط المنشور");
+      const url = `${location.origin}${location.pathname}?post=${encodeURIComponent(id)}`;
+      navigator.clipboard?.writeText(url).then(() => {
+        showToast("تم نسخ رابط المنشور");
+      }).catch(() => {
+        showToast(url);
+      });
     }
 
-    document.querySelectorAll(".nav-item").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        db.tab = btn.dataset.tab;
-        if (db.tab !== "explore") db.activeFolderId = null;
-        document.getElementById("sidebar").classList.remove("open");
-        render();
-      };
-    });
+    function openWithdrawModal() {
+      const allViews = state.posts.reduce((sum, p) => sum + Number(p.views || 0), 0);
+      const estBalance = (allViews / 1000) * CPM_RATE;
+      document.getElementById("withdrawAmountInput").value = estBalance >= MIN_WITHDRAW ? estBalance.toFixed(2) : "5.00";
 
-    document.getElementById("btnMenu").onclick = () => {
-      document.getElementById("sidebar").classList.toggle("open");
-    };
-
-    document.getElementById("searchInput").oninput = (e) => {
-      db.search = e.target.value;
-      if (db.tab === "earnings") {
-        db.tab = "explore";
-        document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === "explore"));
-      }
-      render();
-    };
-
-    document.getElementById("btnOpenAuth").onclick = () => {
-      document.getElementById("authNameInput").value = db.currentUser.name;
-      document.getElementById("authHandleInput").value = db.currentUser.handle;
-      openModal("authModal");
-    };
-
-    document.getElementById("btnSaveAccount").onclick = () => {
-      const name = document.getElementById("authNameInput").value.trim() || "ناشر Kumo";
-      const handle = (document.getElementById("authHandleInput").value.trim() || "creator").replace(/^@/, "").replace(/\s+/g, "_");
-      db.currentUser = { name, handle };
-      saveDb();
-      closeModal("authModal");
-      render();
-      showToast("تم تحديث الحساب بنجاح");
-    };
-
-    document.getElementById("btnOpenFolder").onclick = () => {
-      db.editingFolderId = null;
-      document.getElementById("folderModalTitle").textContent = "📁 إضافة ملف / حزمة جديدة";
-      document.getElementById("folderNameInput").value = "";
-      document.getElementById("folderDescInput").value = "";
-      document.getElementById("btnCreateFolder").textContent = "إنشاء الملف";
-      openModal("folderModal");
-    };
-
-    document.getElementById("btnCreateFolder").onclick = () => {
-      const name = document.getElementById("folderNameInput").value.trim();
-      if (!name) {
-        showToast("اكتب اسم الملف أولاً");
-        return;
-      }
-      const desc = document.getElementById("folderDescInput").value.trim();
-
-      if (db.editingFolderId) {
-        const target = db.folders.find((f) => f.id === db.editingFolderId);
-        if (target) {
-          target.name = name;
-          target.desc = desc;
-        }
-        db.editingFolderId = null;
-        saveDb();
-        closeModal("folderModal");
-        render();
-        showToast("تم حفظ التعديل على الملف");
-        return;
+      const histEl = document.getElementById("withdrawalsHistory");
+      if (!state.withdrawals.length) {
+        histEl.innerHTML = `<div class="empty" style="padding:14px;">لا توجد طلبات سحب سابقة</div>`;
+      } else {
+        histEl.innerHTML = state.withdrawals.map(w => `
+          <div class="detail-box" style="margin-bottom:8px; font-size:0.84rem;">
+            <strong>$${Number(w.amount).toFixed(2)}</strong> — ${escapeHtml(w.method)} (${escapeHtml(w.account)})
+            <br/><span style="color:var(--muted);">الحالة: ${escapeHtml(w.status)} | التاريخ: ${escapeHtml(w.date)}</span>
+          </div>
+        `).join("");
       }
 
-      const newFolder = {
-        id: "fld_" + Date.now(),
-        name,
-        desc,
-        ownerHandle: db.currentUser.handle
-      };
-      db.folders.unshift(newFolder);
-      db.activeFolderId = newFolder.id;
-      db.tab = "explore";
-      document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === "explore"));
-      saveDb();
-      closeModal("folderModal");
-      render();
-      showToast(`تم إنشاء الملف "${name}" وجاهز للنشر بداخله`);
-    };
+      openModal("withdrawModal");
+    }
 
-    document.getElementById("btnOpenPublish").onclick = () => {
-      db.editingPostId = null;
-      document.getElementById("publishModalTitle").textContent = "📤 نشر محتوى داخل ملف";
-      populateFolderSelect(db.activeFolderId);
-      document.getElementById("folderSelectWrap").style.display = "flex";
-      document.getElementById("postTitleInput").value = "";
-      document.getElementById("postDescInput").value = "";
-      document.getElementById("postFileInput").value = "";
-      document.getElementById("fileFieldWrap").style.display = "flex";
-      document.getElementById("btnCreatePost").textContent = "نشر داخل الملف";
-      openModal("publishModal");
-    };
+    async function submitWithdrawal() {
+      const amount = parseFloat(document.getElementById("withdrawAmountInput").value);
+      const method = document.getElementById("withdrawMethodInput").value;
+      const account = document.getElementById("withdrawAccountInput").value.trim();
 
-    document.getElementById("btnCreatePost").onclick = () => {
-      const title = document.getElementById("postTitleInput").value.trim();
-      if (!title) {
-        showToast("اكتب عنواناً للمنشور أولاً");
-        return;
+      const allViews = state.posts.reduce((sum, p) => sum + Number(p.views || 0), 0);
+      const available = (allViews / 1000) * CPM_RATE;
+
+      if (isNaN(amount) || amount < MIN_WITHDRAW) {
+        return showToast(`الحد الأدنى للسحب هو $${MIN_WITHDRAW.toFixed(2)}`);
       }
-      const desc = document.getElementById("postDescInput").value.trim();
-      const folderId = document.getElementById("postFolderSelect").value;
-
-      if (db.editingPostId) {
-        const target = db.posts.find((p) => p.id === db.editingPostId);
-        if (target) {
-          target.title = title;
-          target.desc = desc;
-          target.folderId = folderId;
-        }
-        db.editingPostId = null;
-        saveDb();
-        closeModal("publishModal");
-        render();
-        showToast("تم حفظ تعديلات المنشور");
-        return;
+      if (amount > available + 0.0001) {
+        return showToast(`الرصيد التقديري الحالي $${available.toFixed(2)} غير كافٍ`);
+      }
+      if (!account) {
+        return showToast("يرجى إدخال بيانات الحساب أو المحفظة");
       }
 
-      const file = document.getElementById("postFileInput").files[0];
-      db.posts.unshift({
-        id: "p_" + Date.now(),
-        folderId,
-        title,
-        desc,
-        authorName: db.currentUser.name,
-        authorHandle: db.currentUser.handle,
-        fileName: file ? file.name : "",
-        views: 0,
-        date: new Date().toISOString().slice(0, 10)
-      });
+      try {
+        const { error } = await db.from("withdrawals").insert({
+          id: "wdr_" + Date.now(),
+          amount,
+          method,
+          account,
+          status: "قيد المراجعة",
+          date: new Date().toISOString().slice(0, 10)
+        });
+        if (error) throw error;
+        document.getElementById("withdrawAccountInput").value = "";
+        await refreshAll();
+        openWithdrawModal();
+        showToast("تم تسجيل طلب السحب في قاعدة البيانات");
+      } catch (err) {
+        console.error(err);
+        showToast("تعذر إرسال طلب السحب");
+      }
+    }
 
-      saveDb();
-      closeModal("publishModal");
-      render();
-      showToast(`تم النشر داخل "${getFolderName(folderId)}"`);
-    };
-
-    document.getElementById("btnDetailCopy").onclick = () => {
-      if (db.activeDetailPostId) copyPostLink(db.activeDetailPostId);
-    };
-
-    document.getElementById("btnSimulateVisit").onclick = () => {
-      if (!db.posts.length) return;
-      db.posts[0].views = (db.posts[0].views || 0) + 1;
-      saveDb();
-      render();
-      showToast("تمت إضافة دخول جديد (+1)");
-    };
-
-    render();
+    refreshAll();
   </script>
 </body>
 </html>
