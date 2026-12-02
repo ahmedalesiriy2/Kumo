@@ -320,11 +320,31 @@
       gap: 8px;
       font-size: 0.9rem;
       font-weight: 800;
+      flex-wrap: wrap;
+    }
+
+    .active-folder-banner {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .active-folder-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
     }
 
     .files-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -349,7 +369,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     .folder-name {
@@ -360,6 +380,38 @@
     .folder-meta {
       font-size: 0.75rem;
       color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .folder-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: var(--font);
+    }
+
+    .mini-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .mini-btn.danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
     }
 
     .posts-grid {
@@ -559,6 +611,7 @@
       flex-direction: column;
       gap: 8px;
       font-size: 0.84rem;
+      line-height: 1.5;
     }
 
     .toast {
@@ -678,6 +731,7 @@
             <div class="breadcrumb" id="breadcrumbBar"></div>
           </div>
 
+          <div id="activeFolderBanner" class="active-folder-banner" style="display:none;"></div>
           <div class="files-strip" id="foldersGrid"></div>
           <div class="posts-grid" id="postsGrid"></div>
         </div>
@@ -706,11 +760,11 @@
     </div>
   </div>
 
-  <!-- Add Folder/File Modal -->
+  <!-- Add / Edit Folder Modal -->
   <div class="modal-backdrop" id="folderModal">
     <div class="modal">
       <div class="modal-head">
-        <span>📁 إضافة ملف / حزمة جديدة</span>
+        <span id="folderModalTitle">📁 إضافة ملف / حزمة جديدة</span>
         <button class="btn" onclick="closeModal('folderModal')">✕</button>
       </div>
       <div class="field">
@@ -718,8 +772,8 @@
         <input type="text" id="folderNameInput" placeholder="مثال: سلسلة المانجو المترجمة" />
       </div>
       <div class="field">
-        <label>وصف مختصر للملف</label>
-        <textarea id="folderDescInput" rows="2" placeholder="اكتب وصفاً لما سيُنشر داخل هذا الملف..."></textarea>
+        <label>وصف الملف</label>
+        <textarea id="folderDescInput" rows="3" placeholder="اكتب وصفاً واضحاً لما يحتوي عليه هذا الملف..."></textarea>
       </div>
       <button class="btn primary" id="btnCreateFolder">إنشاء الملف</button>
     </div>
@@ -741,7 +795,7 @@
         <input type="text" id="postTitleInput" placeholder="مثال: الفصل 12 - صفحة 1 إلى 20" />
       </div>
       <div class="field">
-        <label>وصف مختصر أو رابط خارجي</label>
+        <label>وصف المنشور أو رابط خارجي</label>
         <textarea id="postDescInput" rows="3" placeholder="اكتب وصفاً أو ضع رابط التحميل/المشاهدة..."></textarea>
       </div>
       <div class="field" id="fileFieldWrap">
@@ -770,7 +824,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const DB_KEY = "kumo_creators_platform_v4";
+    const DB_KEY = "kumo_creators_platform_v6";
     const CPM = 2.50;
     const MIN_WITHDRAW = 5.00;
 
@@ -778,21 +832,22 @@
       currentUser: { name: "أحمد", handle: "ahmed_kumo" },
       tab: "explore",
       activeFolderId: null,
+      editingFolderId: null,
       search: "",
       editingPostId: null,
       activeDetailPostId: null,
       folders: [
         {
-          id: "fld_manga",
-          name: "مجلد المانجو المترجمة",
-          desc: "فصول مانجو منسقة وجاهزة للقراءة.",
+          id: "fld_general",
+          name: "الملف العام",
+          desc: "ملف افتراضي للمنشورات العامة والملفات المنقولة.",
           ownerHandle: "ahmed_kumo"
         },
         {
-          id: "fld_assets",
-          name: "حزمة التصاميم والخلفيات",
-          desc: "ملفات وصور عالية الجودة.",
-          ownerHandle: "sara_art"
+          id: "fld_manga",
+          name: "مجلد المانجو المترجمة",
+          desc: "فصول مانجو منسقة وجاهزة للقراءة مع وصف كامل لكل فصل.",
+          ownerHandle: "ahmed_kumo"
         }
       ],
       posts: [
@@ -800,7 +855,7 @@
           id: "p_1",
           folderId: "fld_manga",
           title: "الفصل الأول - النسخة العربية (PDF)",
-          desc: "ترجمة كاملة مع مراجعة للنصوص.",
+          desc: "ترجمة كاملة مع مراجعة للنصوص وصفحات عالية الوضوح.",
           authorName: "أحمد",
           authorHandle: "ahmed_kumo",
           fileName: "chapter_01_ar.pdf",
@@ -809,9 +864,9 @@
         },
         {
           id: "p_2",
-          folderId: "fld_assets",
-          title: "خلفيات داكنة بدقة 4K",
-          desc: "مجموعة مختارة للشاشات والهواتف.",
+          folderId: "fld_general",
+          title: "مجموعة خلفيات داكنة بدقة 4K",
+          desc: "مجموعة مختارة للشاشات والهواتف بتصميم حديث.",
           authorName: "سارة",
           authorHandle: "sara_art",
           fileName: "dark_4k_pack.zip",
@@ -853,7 +908,21 @@
 
     function getFolderName(folderId) {
       const f = db.folders.find((x) => x.id === folderId);
-      return f ? f.name : "ملف عام";
+      return f ? f.name : "الملف العام";
+    }
+
+    function ensureGeneralFolder() {
+      let gen = db.folders.find((f) => f.id === "fld_general");
+      if (!gen) {
+        gen = {
+          id: "fld_general",
+          name: "الملف العام",
+          desc: "ملف افتراضي للمنشورات العامة والملفات المنقولة.",
+          ownerHandle: db.currentUser.handle
+        };
+        db.folders.unshift(gen);
+      }
+      return gen;
     }
 
     function openModal(id) {
@@ -865,15 +934,8 @@
     }
 
     function populateFolderSelect(selectedId) {
+      ensureGeneralFolder();
       const sel = document.getElementById("postFolderSelect");
-      if (!db.folders.length) {
-        db.folders.push({
-          id: "fld_default",
-          name: "الملف العام",
-          desc: "ملف افتراضي للنشر",
-          ownerHandle: db.currentUser.handle
-        });
-      }
       sel.innerHTML = db.folders.map((f) => `<option value="${f.id}">${f.name}</option>`).join("");
       sel.value = selectedId && db.folders.some((f) => f.id === selectedId) ? selectedId : db.folders[0].id;
     }
@@ -882,6 +944,44 @@
       db.activeFolderId = folderId;
       saveDb();
       render();
+    }
+
+    function openEditFolder(event, folderId) {
+      event.stopPropagation();
+      const folder = db.folders.find((f) => f.id === folderId);
+      if (!folder) return;
+      db.editingFolderId = folderId;
+      document.getElementById("folderModalTitle").textContent = "✏️ تعديل بيانات الملف";
+      document.getElementById("folderNameInput").value = folder.name;
+      document.getElementById("folderDescInput").value = folder.desc || "";
+      document.getElementById("btnCreateFolder").textContent = "حفظ تعديل الملف";
+      openModal("folderModal");
+    }
+
+    function deleteFolder(event, folderId) {
+      event.stopPropagation();
+      if (folderId === "fld_general") {
+        showToast("لا يمكن حذف الملف العام الافتراضي");
+        return;
+      }
+      const folder = db.folders.find((f) => f.id === folderId);
+      if (!folder) return;
+
+      const gen = ensureGeneralFolder();
+      db.posts.forEach((p) => {
+        if (p.folderId === folderId) {
+          p.folderId = gen.id;
+        }
+      });
+
+      db.folders = db.folders.filter((f) => f.id !== folderId);
+      if (db.activeFolderId === folderId) {
+        db.activeFolderId = null;
+      }
+
+      saveDb();
+      render();
+      showToast(`تم حذف الملف "${folder.name}" ونُقلت منشوراته إلى الملف العام`);
     }
 
     function renderPayoutSection(bal) {
@@ -1011,25 +1111,42 @@
       catalogSection.style.display = "block";
       payoutSection.style.display = "none";
 
-      // Breadcrumb
       const crumbBar = document.getElementById("breadcrumbBar");
-      if (db.activeFolderId) {
+      const activeBanner = document.getElementById("activeFolderBanner");
+      const activeFolderObj = db.activeFolderId ? db.folders.find((f) => f.id === db.activeFolderId) : null;
+
+      if (activeFolderObj) {
+        const canManageActive = activeFolderObj.ownerHandle === db.currentUser.handle;
         crumbBar.innerHTML = `
           <button class="btn" onclick="selectFolder(null)">← جميع الملفات</button>
           <span>/</span>
-          <span>📁 ${getFolderName(db.activeFolderId)}</span>
+          <span>📁 ${activeFolderObj.name}</span>
+        `;
+        activeBanner.style.display = "flex";
+        activeBanner.innerHTML = `
+          <div>
+            <div style="font-weight:800; font-size:0.95rem;">📁 ${activeFolderObj.name} <span class="folder-meta">(@${activeFolderObj.ownerHandle})</span></div>
+            <div class="active-folder-desc">${activeFolderObj.desc || "لا يوجد وصف لهذا الملف بعد."}</div>
+          </div>
+          ${canManageActive ? `
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn" onclick="openEditFolder(event, '${activeFolderObj.id}')">✏️ تعديل الملف</button>
+              ${activeFolderObj.id !== "fld_general" ? `<button class="btn danger-outline" onclick="deleteFolder(event, '${activeFolderObj.id}')">🗑️ حذف الملف</button>` : ""}
+            </div>
+          ` : ""}
         `;
       } else {
         crumbBar.innerHTML = `<span>📁 الملفات والحزم المنشورة</span>`;
+        activeBanner.style.display = "none";
       }
 
-      // Folders strip
       const foldersGrid = document.getElementById("foldersGrid");
       if (db.tab === "explore" && !db.search.trim()) {
         foldersGrid.style.display = "grid";
         foldersGrid.innerHTML = db.folders.map((f) => {
           const count = db.posts.filter((p) => p.folderId === f.id).length;
           const isActive = db.activeFolderId === f.id;
+          const isOwner = f.ownerHandle === db.currentUser.handle;
           return `
             <div class="folder-card ${isActive ? "active-folder" : ""}" onclick="selectFolder('${f.id}')">
               <div class="folder-top">
@@ -1037,6 +1154,15 @@
                 <span class="count-pill">${count} منشور</span>
               </div>
               <div class="folder-meta">${f.desc || "ملف للنشر والمشاركة"}</div>
+              <div class="folder-actions" onclick="event.stopPropagation()">
+                <span class="folder-meta">@${f.ownerHandle}</span>
+                ${isOwner ? `
+                  <div style="display:flex; gap:4px;">
+                    <button class="mini-btn" onclick="openEditFolder(event, '${f.id}')">✏️ تعديل</button>
+                    ${f.id !== "fld_general" ? `<button class="mini-btn danger" onclick="deleteFolder(event, '${f.id}')">🗑️ حذف</button>` : ""}
+                  </div>
+                ` : ""}
+              </div>
             </div>
           `;
         }).join("");
@@ -1044,7 +1170,6 @@
         foldersGrid.style.display = "none";
       }
 
-      // Posts grid
       const q = db.search.trim().toLowerCase();
       let list = db.tab === "mine" ? minePosts : db.posts;
       if (db.activeFolderId && db.tab === "explore" && !q) {
@@ -1186,8 +1311,11 @@
     };
 
     document.getElementById("btnOpenFolder").onclick = () => {
+      db.editingFolderId = null;
+      document.getElementById("folderModalTitle").textContent = "📁 إضافة ملف / حزمة جديدة";
       document.getElementById("folderNameInput").value = "";
       document.getElementById("folderDescInput").value = "";
+      document.getElementById("btnCreateFolder").textContent = "إنشاء الملف";
       openModal("folderModal");
     };
 
@@ -1198,6 +1326,21 @@
         return;
       }
       const desc = document.getElementById("folderDescInput").value.trim();
+
+      if (db.editingFolderId) {
+        const target = db.folders.find((f) => f.id === db.editingFolderId);
+        if (target) {
+          target.name = name;
+          target.desc = desc;
+        }
+        db.editingFolderId = null;
+        saveDb();
+        closeModal("folderModal");
+        render();
+        showToast("تم حفظ التعديل على الملف");
+        return;
+      }
+
       const newFolder = {
         id: "fld_" + Date.now(),
         name,
