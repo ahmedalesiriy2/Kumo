@@ -366,6 +366,51 @@
       flex-wrap: wrap;
     }
 
+    .payout-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 720px;
+    }
+
+    .payout-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.82rem;
+      flex-wrap: wrap;
+    }
+
+    .badge-pending {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -488,11 +533,12 @@
         </button>
         <button class="nav-item" data-tab="earnings">
           <span>💰 الأرباح والسحب</span>
+          <span class="count-pill" id="cntWithdraws">0</span>
         </button>
       </nav>
 
       <div class="earnings-mini">
-        <span class="label">أرباحي التقديرية</span>
+        <span class="label">الرصيد المتاح للسحب</span>
         <span class="amount" id="sidebarEarnings">$0.00</span>
       </div>
     </aside>
@@ -519,20 +565,21 @@
             <span class="stat-val" id="statViews">0</span>
           </div>
           <div class="stat-card">
-            <span class="stat-title">إجمالي الأرباح المقدّرة</span>
+            <span class="stat-title">الرصيد المتاح للسحب</span>
             <span class="stat-val earn-txt" id="statEarnings">$0.00</span>
           </div>
           <div class="stat-card">
-            <span class="stat-title">معدل العائد لكل 1000 دخول (CPM)</span>
-            <span class="stat-val" id="statCpm">$2.50</span>
+            <span class="stat-title">إجمالي المسحوب سابقاً</span>
+            <span class="stat-val" id="statWithdrawn">$0.00</span>
           </div>
           <div class="stat-card">
-            <span class="stat-title">عدد المنشورات</span>
-            <span class="stat-val" id="statPosts">0</span>
+            <span class="stat-title">الحد الأدنى للسحب</span>
+            <span class="stat-val">$5.00</span>
           </div>
         </div>
 
         <div class="posts-grid" id="postsGrid"></div>
+        <div class="payout-box" id="payoutSection" style="display:none;"></div>
       </section>
     </main>
   </div>
@@ -579,38 +626,12 @@
     </div>
   </div>
 
-  <!-- Withdraw Modal -->
-  <div class="modal-backdrop" id="withdrawModal">
-    <div class="modal">
-      <div class="modal-head">
-        <span>💳 سحب الأرباح</span>
-        <button class="btn" onclick="closeModal('withdrawModal')">✕</button>
-      </div>
-      <p style="margin:0; font-size:0.84rem; color:var(--muted);">
-        الرصيد المتاح حالياً: <strong id="withdrawBalance" style="color:#34d399;">$0.00</strong>
-      </p>
-      <div class="field">
-        <label>وسيلة السحب / المحفظة</label>
-        <select id="withdrawMethod">
-          <option value="زين كاش">زين كاش</option>
-          <option value="آسيا حوالة">آسيا حوالة</option>
-          <option value="PayPal">PayPal</option>
-          <option value="USDT">USDT</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>رقم الحساب أو العنوان</label>
-        <input type="text" id="withdrawAccount" placeholder="أدخل رقم المحفظة أو الحساب" />
-      </div>
-      <button class="btn success" id="btnSubmitWithdraw">إرسال طلب السحب</button>
-    </div>
-  </div>
-
   <div class="toast" id="toast"></div>
 
   <script>
-    const DB_KEY = "kumo_creators_platform_v1";
+    const DB_KEY = "kumo_creators_platform_v2";
     const CPM = 2.50; // $2.50 per 1000 visits
+    const MIN_WITHDRAW = 5.00;
 
     const initialData = {
       currentUser: { name: "أحمد", handle: "ahmed_kumo" },
@@ -624,7 +645,7 @@
           authorName: "أحمد",
           authorHandle: "ahmed_kumo",
           fileName: "manga_pack.pdf",
-          views: 420,
+          views: 2400,
           date: "2026-12-02"
         },
         {
@@ -637,10 +658,12 @@
           views: 1280,
           date: "2026-12-01"
         }
-      ]
+      ],
+      withdrawals: []
     };
 
     let db = JSON.parse(localStorage.getItem(DB_KEY) || "null") || initialData;
+    if (!Array.isArray(db.withdrawals)) db.withdrawals = [];
 
     function saveDb() {
       localStorage.setItem(DB_KEY, JSON.stringify(db));
@@ -651,11 +674,19 @@
       t.textContent = msg;
       t.classList.add("show");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => t.classList.remove("show"), 2400);
+      showToast._t = setTimeout(() => t.classList.remove("show"), 2600);
     }
 
-    function calcEarnings(views) {
+    function calcGrossEarnings(views) {
       return (views / 1000) * CPM;
+    }
+
+    function getBalances() {
+      const totalViews = db.posts.reduce((acc, p) => acc + (p.views || 0), 0);
+      const gross = calcGrossEarnings(totalViews);
+      const withdrawn = db.withdrawals.reduce((acc, w) => acc + (Number(w.amount) || 0), 0);
+      const available = Math.max(0, gross - withdrawn);
+      return { totalViews, gross, withdrawn, available };
     }
 
     function openModal(id) {
@@ -666,20 +697,132 @@
       document.getElementById(id).classList.remove("open");
     }
 
+    function renderPayoutSection(bal) {
+      const box = document.getElementById("payoutSection");
+      const canWithdraw = bal.available >= MIN_WITHDRAW;
+
+      const historyHtml = db.withdrawals.length
+        ? db.withdrawals.map((w) => `
+            <div class="history-item">
+              <div>
+                <strong>$${Number(w.amount).toFixed(2)}</strong> — ${w.method} (${w.account})
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="color:var(--muted); font-size:0.75rem;">${w.date}</span>
+                <span class="badge-pending">${w.status}</span>
+              </div>
+            </div>
+          `).join("")
+        : `<div style="color:var(--muted); font-size:0.82rem;">لا توجد طلبات سحب مسجلة حتى الآن.</div>`;
+
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:1rem;">💳 سحب أرباح الناشر</h3>
+          <span style="font-size:0.82rem; color:var(--muted);">الحد الأدنى للسحب: <strong>$${MIN_WITHDRAW.toFixed(2)}</strong></span>
+        </div>
+
+        <div class="payout-grid">
+          <div class="field">
+            <label>مبلغ السحب ($)</label>
+            <input type="number" id="withdrawAmount" step="0.01" min="${MIN_WITHDRAW}" max="${bal.available.toFixed(2)}" value="${bal.available >= MIN_WITHDRAW ? bal.available.toFixed(2) : ""}" placeholder="مثال: 5.00" />
+          </div>
+          <div class="field">
+            <label>وسيلة السحب / المحفظة</label>
+            <select id="withdrawMethod">
+              <option value="زين كاش">زين كاش</option>
+              <option value="آسيا حوالة">آسيا حوالة</option>
+              <option value="PayPal">PayPal</option>
+              <option value="USDT">USDT</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>رقم المحفظة أو الحساب</label>
+            <input type="text" id="withdrawAccount" placeholder="أدخل رقم الحساب أو المحفظة" />
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <span style="font-size:0.8rem; color:${canWithdraw ? "#34d399" : "#fbbf24"};">
+            ${canWithdraw
+              ? `رصيدك المتاح للسحب: $${bal.available.toFixed(2)}`
+              : `تحتاج إلى $${Math.max(0, MIN_WITHDRAW - bal.available).toFixed(2)} إضافية للوصول إلى الحد الأدنى للسحب.`}
+          </span>
+          <button class="btn success" id="btnSubmitWithdraw" ${canWithdraw ? "" : "disabled style='opacity:0.5; cursor:not-allowed;'"}>
+            تأكيد طلب السحب
+          </button>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:12px;">
+          <div style="font-size:0.86rem; font-weight:800; margin-bottom:8px;">سجل طلبات السحب</div>
+          <div class="history-list">${historyHtml}</div>
+        </div>
+      `;
+
+      const submitBtn = document.getElementById("btnSubmitWithdraw");
+      if (submitBtn) {
+        submitBtn.onclick = () => {
+          const currentBal = getBalances();
+          const amount = Number(document.getElementById("withdrawAmount").value);
+          const method = document.getElementById("withdrawMethod").value;
+          const account = document.getElementById("withdrawAccount").value.trim();
+
+          if (!account) {
+            showToast("أدخل رقم الحساب أو المحفظة أولاً");
+            return;
+          }
+          if (isNaN(amount) || amount < MIN_WITHDRAW) {
+            showToast(`الحد الأدنى للسحب هو $${MIN_WITHDRAW.toFixed(2)}`);
+            return;
+          }
+          if (amount > currentBal.available + 0.0001) {
+            showToast("المبلغ المطلوب أكبر من الرصيد المتاح");
+            return;
+          }
+
+          db.withdrawals.unshift({
+            id: "w_" + Date.now(),
+            amount: Number(amount.toFixed(2)),
+            method,
+            account,
+            status: "قيد المراجعة",
+            date: new Date().toISOString().slice(0, 10)
+          });
+
+          saveDb();
+          render();
+          showToast(`تم تسجيل طلب سحب بقيمة $${amount.toFixed(2)} وخصمه من الرصيد`);
+        };
+      }
+    }
+
     function render() {
       document.getElementById("currentUserName").textContent = db.currentUser.name;
       document.getElementById("currentUserHandle").textContent = "@" + db.currentUser.handle.replace(/^@/, "");
 
       const minePosts = db.posts.filter((p) => p.authorHandle === db.currentUser.handle);
-      const totalViews = db.posts.reduce((acc, p) => acc + (p.views || 0), 0);
-      const totalEarn = calcEarnings(totalViews);
+      const bal = getBalances();
 
       document.getElementById("cntAll").textContent = db.posts.length;
       document.getElementById("cntMine").textContent = minePosts.length;
-      document.getElementById("statViews").textContent = totalViews.toLocaleString();
-      document.getElementById("statEarnings").textContent = "$" + totalEarn.toFixed(2);
-      document.getElementById("sidebarEarnings").textContent = "$" + totalEarn.toFixed(2);
-      document.getElementById("statPosts").textContent = db.posts.length;
+      document.getElementById("cntWithdraws").textContent = db.withdrawals.length;
+
+      document.getElementById("statViews").textContent = bal.totalViews.toLocaleString();
+      document.getElementById("statEarnings").textContent = "$" + bal.available.toFixed(2);
+      document.getElementById("statWithdrawn").textContent = "$" + bal.withdrawn.toFixed(2);
+      document.getElementById("sidebarEarnings").textContent = "$" + bal.available.toFixed(2);
+
+      const grid = document.getElementById("postsGrid");
+      const payoutSection = document.getElementById("payoutSection");
+
+      if (db.tab === "earnings") {
+        grid.style.display = "none";
+        payoutSection.style.display = "flex";
+        renderPayoutSection(bal);
+        return;
+      }
+
+      grid.style.display = "grid";
+      payoutSection.style.display = "none";
 
       const q = db.search.trim().toLowerCase();
       let list = db.tab === "mine" ? minePosts : db.posts;
@@ -691,7 +834,6 @@
         );
       }
 
-      const grid = document.getElementById("postsGrid");
       if (!list.length) {
         grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:var(--muted);">لا توجد منشورات لعرضها هنا حالياً.</div>`;
         return;
@@ -699,7 +841,7 @@
 
       grid.innerHTML = "";
       list.forEach((post) => {
-        const earn = calcEarnings(post.views || 0);
+        const earn = calcGrossEarnings(post.views || 0);
         const card = document.createElement("div");
         card.className = "post-card";
         card.innerHTML = `
@@ -740,12 +882,6 @@
 
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.onclick = () => {
-        if (btn.dataset.tab === "earnings") {
-          const totalViews = db.posts.reduce((acc, p) => acc + (p.views || 0), 0);
-          document.getElementById("withdrawBalance").textContent = "$" + calcEarnings(totalViews).toFixed(2);
-          openModal("withdrawModal");
-          return;
-        }
         document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         db.tab = btn.dataset.tab;
@@ -760,6 +896,10 @@
 
     document.getElementById("searchInput").oninput = (e) => {
       db.search = e.target.value;
+      if (db.tab === "earnings") {
+        db.tab = "explore";
+        document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === "explore"));
+      }
       render();
     };
 
@@ -816,17 +956,6 @@
       saveDb();
       render();
       showToast("تمت إضافة دخول جديد (+1)");
-    };
-
-    document.getElementById("btnSubmitWithdraw").onclick = () => {
-      const acc = document.getElementById("withdrawAccount").value.trim();
-      if (!acc) {
-        showToast("أدخل رقم الحساب أو المحفظة أولاً");
-        return;
-      }
-      closeModal("withdrawModal");
-      document.getElementById("withdrawAccount").value = "";
-      showToast("تم تسجيل طلب السحب بنجاح");
     };
 
     render();
