@@ -263,6 +263,15 @@
       color: #06281e;
     }
 
+    .btn.danger-outline {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn.danger-outline:hover {
+      background: rgba(239, 68, 68, 0.14);
+    }
+
     .content-area {
       flex: 1;
       overflow-y: auto;
@@ -366,6 +375,13 @@
       flex-wrap: wrap;
     }
 
+    .owner-actions {
+      display: flex;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+
     .payout-box {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -467,6 +483,17 @@
       font-size: 0.85rem;
     }
 
+    .detail-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.84rem;
+    }
+
     .toast {
       position: fixed;
       bottom: 18px;
@@ -553,7 +580,7 @@
         </div>
 
         <div class="topbar-actions">
-          <button class="primary" id="btnOpenPublish">＋ نشر محتوى / ملف</button>
+          <button class="btn primary" id="btnOpenPublish">＋ نشر محتوى / ملف</button>
           <button class="btn success" id="btnSimulateVisit">👁️ محاكاة دخول (+1)</button>
         </div>
       </header>
@@ -603,11 +630,11 @@
     </div>
   </div>
 
-  <!-- Publish Modal -->
+  <!-- Publish / Edit Modal -->
   <div class="modal-backdrop" id="publishModal">
     <div class="modal">
       <div class="modal-head">
-        <span>📤 نشر محتوى أو ملف جديد</span>
+        <span id="publishModalTitle">📤 نشر محتوى أو ملف جديد</span>
         <button class="btn" onclick="closeModal('publishModal')">✕</button>
       </div>
       <div class="field">
@@ -618,7 +645,7 @@
         <label>وصف مختصر أو رابط خارجي</label>
         <textarea id="postDescInput" rows="3" placeholder="اكتب وصفاً أو ضع رابط التحميل/المشاهدة..."></textarea>
       </div>
-      <div class="field">
+      <div class="field" id="fileFieldWrap">
         <label>إرفاق ملف (اختياري)</label>
         <input type="file" id="postFileInput" />
       </div>
@@ -626,17 +653,34 @@
     </div>
   </div>
 
+  <!-- Post Detail Modal -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span id="detailTitle">تفاصيل المنشور</span>
+        <button class="btn" onclick="closeModal('detailModal')">✕</button>
+      </div>
+      <div class="detail-box" id="detailBody"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" id="btnDetailCopy">🔗 نسخ الرابط</button>
+        <button class="btn primary" onclick="closeModal('detailModal')">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
-    const DB_KEY = "kumo_creators_platform_v2";
-    const CPM = 2.50; // $2.50 per 1000 visits
+    const DB_KEY = "kumo_creators_platform_v3";
+    const CPM = 2.50;
     const MIN_WITHDRAW = 5.00;
 
     const initialData = {
       currentUser: { name: "أحمد", handle: "ahmed_kumo" },
       tab: "explore",
       search: "",
+      editingPostId: null,
+      activeDetailPostId: null,
       posts: [
         {
           id: "p_1",
@@ -842,6 +886,7 @@
       grid.innerHTML = "";
       list.forEach((post) => {
         const earn = calcGrossEarnings(post.views || 0);
+        const isOwner = post.authorHandle === db.currentUser.handle;
         const card = document.createElement("div");
         card.className = "post-card";
         card.innerHTML = `
@@ -860,6 +905,12 @@
             <button class="btn primary" onclick="enterPost('${post.id}')">فتح / دخول (+1)</button>
             <button class="btn" onclick="copyPostLink('${post.id}')">🔗 نسخ الرابط</button>
           </div>
+          ${isOwner ? `
+            <div class="owner-actions">
+              <button class="btn" style="flex:1; justify-content:center;" onclick="openEditPost('${post.id}')">✏️ تعديل</button>
+              <button class="btn danger-outline" style="flex:1; justify-content:center;" onclick="deletePost('${post.id}')">🗑️ حذف</button>
+            </div>
+          ` : ""}
         `;
         grid.appendChild(card);
       });
@@ -869,9 +920,38 @@
       const post = db.posts.find((p) => p.id === id);
       if (!post) return;
       post.views = (post.views || 0) + 1;
+      db.activeDetailPostId = post.id;
       saveDb();
       render();
-      showToast(`تم تسجيل دخول جديد على "${post.title}"`);
+
+      document.getElementById("detailTitle").textContent = post.title;
+      document.getElementById("detailBody").innerHTML = `
+        <div><strong>الناشر:</strong> @${post.authorHandle} (${post.authorName})</div>
+        <div><strong>الوصف:</strong> ${post.desc || "بدون وصف إضافي"}</div>
+        ${post.fileName ? `<div><strong>الملف المرفق:</strong> ${post.fileName}</div>` : ""}
+        <div><strong>عدد مرات الدخول الآن:</strong> ${post.views} دخول (+1 جديد)</div>
+        <div><strong>الأرباح التقديرية للمنشور:</strong> <span class="earn-txt">$${calcGrossEarnings(post.views).toFixed(2)}</span></div>
+      `;
+      openModal("detailModal");
+    }
+
+    function openEditPost(id) {
+      const post = db.posts.find((p) => p.id === id);
+      if (!post) return;
+      db.editingPostId = id;
+      document.getElementById("publishModalTitle").textContent = "✏️ تعديل المنشور";
+      document.getElementById("postTitleInput").value = post.title;
+      document.getElementById("postDescInput").value = post.desc || "";
+      document.getElementById("fileFieldWrap").style.display = "none";
+      document.getElementById("btnCreatePost").textContent = "حفظ التعديلات";
+      openModal("publishModal");
+    }
+
+    function deletePost(id) {
+      db.posts = db.posts.filter((p) => p.id !== id);
+      saveDb();
+      render();
+      showToast("تم حذف المنشور");
     }
 
     function copyPostLink(id) {
@@ -919,7 +999,16 @@
       showToast("تم تحديث الحساب بنجاح");
     };
 
-    document.getElementById("btnOpenPublish").onclick = () => openModal("publishModal");
+    document.getElementById("btnOpenPublish").onclick = () => {
+      db.editingPostId = null;
+      document.getElementById("publishModalTitle").textContent = "📤 نشر محتوى أو ملف جديد";
+      document.getElementById("postTitleInput").value = "";
+      document.getElementById("postDescInput").value = "";
+      document.getElementById("postFileInput").value = "";
+      document.getElementById("fileFieldWrap").style.display = "flex";
+      document.getElementById("btnCreatePost").textContent = "نشر الآن";
+      openModal("publishModal");
+    };
 
     document.getElementById("btnCreatePost").onclick = () => {
       const title = document.getElementById("postTitleInput").value.trim();
@@ -928,8 +1017,22 @@
         return;
       }
       const desc = document.getElementById("postDescInput").value.trim();
-      const file = document.getElementById("postFileInput").files[0];
 
+      if (db.editingPostId) {
+        const target = db.posts.find((p) => p.id === db.editingPostId);
+        if (target) {
+          target.title = title;
+          target.desc = desc;
+        }
+        db.editingPostId = null;
+        saveDb();
+        closeModal("publishModal");
+        render();
+        showToast("تم حفظ تعديلات المنشور");
+        return;
+      }
+
+      const file = document.getElementById("postFileInput").files[0];
       db.posts.unshift({
         id: "p_" + Date.now(),
         title,
@@ -941,13 +1044,14 @@
         date: new Date().toISOString().slice(0, 10)
       });
 
-      document.getElementById("postTitleInput").value = "";
-      document.getElementById("postDescInput").value = "";
-      document.getElementById("postFileInput").value = "";
       saveDb();
       closeModal("publishModal");
       render();
       showToast("تم نشر المحتوى في Kumo");
+    };
+
+    document.getElementById("btnDetailCopy").onclick = () => {
+      if (db.activeDetailPostId) copyPostLink(db.activeDetailPostId);
     };
 
     document.getElementById("btnSimulateVisit").onclick = () => {
