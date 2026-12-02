@@ -601,8 +601,8 @@
 
     async function loadAllData() {
       const [foldersRes, postsRes] = await Promise.all([
-        db.from("folders").select("*").order("created_at", { ascending: true }),
-        db.from("posts").select("*").order("created_at", { ascending: false })
+        db.from("folders").select("*"),
+        db.from("posts").select("*")
       ]);
 
       if (foldersRes.error) {
@@ -616,15 +616,14 @@
         console.error(postsRes.error);
         showToast("تعذر تحميل المنشورات");
       } else {
-        posts = postsRes.data || [];
+        posts = (postsRes.data || []).slice().reverse();
       }
 
       if (currentUser) {
         const wRes = await db
           .from("withdrawals")
           .select("*")
-          .eq("user_id", currentUser.id)
-          .order("date", { ascending: false });
+          .eq("user_id", currentUser.id);
         withdrawals = wRes.error ? [] : (wRes.data || []);
       } else {
         withdrawals = [];
