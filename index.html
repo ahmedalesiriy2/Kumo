@@ -305,6 +305,63 @@
       font-weight: 800;
     }
 
+    .section-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .files-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .folder-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .folder-card:hover, .folder-card.active-folder {
+      border-color: var(--primary);
+      background: var(--panel-hover);
+    }
+
+    .folder-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .folder-name {
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .folder-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
     .posts-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -332,6 +389,7 @@
       gap: 8px;
       font-size: 0.78rem;
       color: var(--muted);
+      flex-wrap: wrap;
     }
 
     .author-tag {
@@ -340,6 +398,15 @@
       padding: 2px 8px;
       border-radius: 999px;
       font-weight: 700;
+    }
+
+    .folder-tag {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.73rem;
     }
 
     .post-title {
@@ -551,7 +618,7 @@
 
       <nav class="nav-list">
         <button class="nav-item active" data-tab="explore">
-          <span>🌐 المنشورات العامة</span>
+          <span>🌐 المنشورات والملفات</span>
           <span class="count-pill" id="cntAll">0</span>
         </button>
         <button class="nav-item" data-tab="mine">
@@ -575,12 +642,13 @@
         <div class="topbar-left">
           <button class="menu-btn" id="btnMenu">☰</button>
           <div class="search-wrap">
-            <input type="text" id="searchInput" placeholder="ابحث عن منشور أو ملف أو ناشر..." />
+            <input type="text" id="searchInput" placeholder="ابحث عن ملف أو منشور أو ناشر..." />
           </div>
         </div>
 
         <div class="topbar-actions">
-          <button class="btn primary" id="btnOpenPublish">＋ نشر محتوى / ملف</button>
+          <button class="btn" id="btnOpenFolder">📁 إضافة ملف</button>
+          <button class="btn primary" id="btnOpenPublish">＋ نشر داخل ملف</button>
           <button class="btn success" id="btnSimulateVisit">👁️ محاكاة دخول (+1)</button>
         </div>
       </header>
@@ -605,7 +673,15 @@
           </div>
         </div>
 
-        <div class="posts-grid" id="postsGrid"></div>
+        <div id="catalogSection">
+          <div class="section-bar">
+            <div class="breadcrumb" id="breadcrumbBar"></div>
+          </div>
+
+          <div class="files-strip" id="foldersGrid"></div>
+          <div class="posts-grid" id="postsGrid"></div>
+        </div>
+
         <div class="payout-box" id="payoutSection" style="display:none;"></div>
       </section>
     </main>
@@ -630,16 +706,39 @@
     </div>
   </div>
 
-  <!-- Publish / Edit Modal -->
+  <!-- Add Folder/File Modal -->
+  <div class="modal-backdrop" id="folderModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>📁 إضافة ملف / حزمة جديدة</span>
+        <button class="btn" onclick="closeModal('folderModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>اسم الملف أو الحزمة</label>
+        <input type="text" id="folderNameInput" placeholder="مثال: سلسلة المانجو المترجمة" />
+      </div>
+      <div class="field">
+        <label>وصف مختصر للملف</label>
+        <textarea id="folderDescInput" rows="2" placeholder="اكتب وصفاً لما سيُنشر داخل هذا الملف..."></textarea>
+      </div>
+      <button class="btn primary" id="btnCreateFolder">إنشاء الملف</button>
+    </div>
+  </div>
+
+  <!-- Publish / Edit Inside Folder Modal -->
   <div class="modal-backdrop" id="publishModal">
     <div class="modal">
       <div class="modal-head">
-        <span id="publishModalTitle">📤 نشر محتوى أو ملف جديد</span>
+        <span id="publishModalTitle">📤 نشر محتوى داخل ملف</span>
         <button class="btn" onclick="closeModal('publishModal')">✕</button>
       </div>
+      <div class="field" id="folderSelectWrap">
+        <label>اختر الملف الذي ستنشر بداخله</label>
+        <select id="postFolderSelect"></select>
+      </div>
       <div class="field">
-        <label>عنوان المنشور أو الملف</label>
-        <input type="text" id="postTitleInput" placeholder="مثال: فصل مانجو مترجم PDF" />
+        <label>عنوان المنشور</label>
+        <input type="text" id="postTitleInput" placeholder="مثال: الفصل 12 - صفحة 1 إلى 20" />
       </div>
       <div class="field">
         <label>وصف مختصر أو رابط خارجي</label>
@@ -649,7 +748,7 @@
         <label>إرفاق ملف (اختياري)</label>
         <input type="file" id="postFileInput" />
       </div>
-      <button class="btn primary" id="btnCreatePost">نشر الآن</button>
+      <button class="btn primary" id="btnCreatePost">نشر داخل الملف</button>
     </div>
   </div>
 
@@ -671,34 +770,51 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const DB_KEY = "kumo_creators_platform_v3";
+    const DB_KEY = "kumo_creators_platform_v4";
     const CPM = 2.50;
     const MIN_WITHDRAW = 5.00;
 
     const initialData = {
       currentUser: { name: "أحمد", handle: "ahmed_kumo" },
       tab: "explore",
+      activeFolderId: null,
       search: "",
       editingPostId: null,
       activeDetailPostId: null,
+      folders: [
+        {
+          id: "fld_manga",
+          name: "مجلد المانجو المترجمة",
+          desc: "فصول مانجو منسقة وجاهزة للقراءة.",
+          ownerHandle: "ahmed_kumo"
+        },
+        {
+          id: "fld_assets",
+          name: "حزمة التصاميم والخلفيات",
+          desc: "ملفات وصور عالية الجودة.",
+          ownerHandle: "sara_art"
+        }
+      ],
       posts: [
         {
           id: "p_1",
-          title: "حزمة فصول مانجو مترجمة (PDF)",
-          desc: "ملف منسق جاهز للقراءة مع ترجمة عربية واضحة.",
+          folderId: "fld_manga",
+          title: "الفصل الأول - النسخة العربية (PDF)",
+          desc: "ترجمة كاملة مع مراجعة للنصوص.",
           authorName: "أحمد",
           authorHandle: "ahmed_kumo",
-          fileName: "manga_pack.pdf",
+          fileName: "chapter_01_ar.pdf",
           views: 2400,
           date: "2026-12-02"
         },
         {
           id: "p_2",
-          title: "مجموعة خلفيات داكنة عالية الجودة",
-          desc: "خلفيات للهاتف والكمبيوتر بتصميم أنيق.",
+          folderId: "fld_assets",
+          title: "خلفيات داكنة بدقة 4K",
+          desc: "مجموعة مختارة للشاشات والهواتف.",
           authorName: "سارة",
           authorHandle: "sara_art",
-          fileName: "wallpapers.zip",
+          fileName: "dark_4k_pack.zip",
           views: 1280,
           date: "2026-12-01"
         }
@@ -707,6 +823,8 @@
     };
 
     let db = JSON.parse(localStorage.getItem(DB_KEY) || "null") || initialData;
+    if (!Array.isArray(db.folders)) db.folders = initialData.folders;
+    if (!Array.isArray(db.posts)) db.posts = initialData.posts;
     if (!Array.isArray(db.withdrawals)) db.withdrawals = [];
 
     function saveDb() {
@@ -733,12 +851,37 @@
       return { totalViews, gross, withdrawn, available };
     }
 
+    function getFolderName(folderId) {
+      const f = db.folders.find((x) => x.id === folderId);
+      return f ? f.name : "ملف عام";
+    }
+
     function openModal(id) {
       document.getElementById(id).classList.add("open");
     }
 
     function closeModal(id) {
       document.getElementById(id).classList.remove("open");
+    }
+
+    function populateFolderSelect(selectedId) {
+      const sel = document.getElementById("postFolderSelect");
+      if (!db.folders.length) {
+        db.folders.push({
+          id: "fld_default",
+          name: "الملف العام",
+          desc: "ملف افتراضي للنشر",
+          ownerHandle: db.currentUser.handle
+        });
+      }
+      sel.innerHTML = db.folders.map((f) => `<option value="${f.id}">${f.name}</option>`).join("");
+      sel.value = selectedId && db.folders.some((f) => f.id === selectedId) ? selectedId : db.folders[0].id;
+    }
+
+    function selectFolder(folderId) {
+      db.activeFolderId = folderId;
+      saveDb();
+      render();
     }
 
     function renderPayoutSection(bal) {
@@ -855,31 +998,70 @@
       document.getElementById("statWithdrawn").textContent = "$" + bal.withdrawn.toFixed(2);
       document.getElementById("sidebarEarnings").textContent = "$" + bal.available.toFixed(2);
 
-      const grid = document.getElementById("postsGrid");
+      const catalogSection = document.getElementById("catalogSection");
       const payoutSection = document.getElementById("payoutSection");
 
       if (db.tab === "earnings") {
-        grid.style.display = "none";
+        catalogSection.style.display = "none";
         payoutSection.style.display = "flex";
         renderPayoutSection(bal);
         return;
       }
 
-      grid.style.display = "grid";
+      catalogSection.style.display = "block";
       payoutSection.style.display = "none";
 
+      // Breadcrumb
+      const crumbBar = document.getElementById("breadcrumbBar");
+      if (db.activeFolderId) {
+        crumbBar.innerHTML = `
+          <button class="btn" onclick="selectFolder(null)">← جميع الملفات</button>
+          <span>/</span>
+          <span>📁 ${getFolderName(db.activeFolderId)}</span>
+        `;
+      } else {
+        crumbBar.innerHTML = `<span>📁 الملفات والحزم المنشورة</span>`;
+      }
+
+      // Folders strip
+      const foldersGrid = document.getElementById("foldersGrid");
+      if (db.tab === "explore" && !db.search.trim()) {
+        foldersGrid.style.display = "grid";
+        foldersGrid.innerHTML = db.folders.map((f) => {
+          const count = db.posts.filter((p) => p.folderId === f.id).length;
+          const isActive = db.activeFolderId === f.id;
+          return `
+            <div class="folder-card ${isActive ? "active-folder" : ""}" onclick="selectFolder('${f.id}')">
+              <div class="folder-top">
+                <span class="folder-name">📁 ${f.name}</span>
+                <span class="count-pill">${count} منشور</span>
+              </div>
+              <div class="folder-meta">${f.desc || "ملف للنشر والمشاركة"}</div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        foldersGrid.style.display = "none";
+      }
+
+      // Posts grid
       const q = db.search.trim().toLowerCase();
       let list = db.tab === "mine" ? minePosts : db.posts;
+      if (db.activeFolderId && db.tab === "explore" && !q) {
+        list = list.filter((p) => p.folderId === db.activeFolderId);
+      }
       if (q) {
         list = list.filter((p) =>
           p.title.toLowerCase().includes(q) ||
-          p.desc.toLowerCase().includes(q) ||
-          p.authorName.toLowerCase().includes(q)
+          (p.desc || "").toLowerCase().includes(q) ||
+          p.authorName.toLowerCase().includes(q) ||
+          getFolderName(p.folderId).toLowerCase().includes(q)
         );
       }
 
+      const grid = document.getElementById("postsGrid");
       if (!list.length) {
-        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:var(--muted);">لا توجد منشورات لعرضها هنا حالياً.</div>`;
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:var(--muted);">لا توجد منشورات داخل هذا الملف حالياً. اضغط "＋ نشر داخل ملف" لإضافة أول منشور.</div>`;
         return;
       }
 
@@ -892,7 +1074,7 @@
         card.innerHTML = `
           <div class="post-head">
             <span class="author-tag">@${post.authorHandle}</span>
-            <span>${post.date}</span>
+            <span class="folder-tag">📁 ${getFolderName(post.folderId)}</span>
           </div>
           <h3 class="post-title">${post.title}</h3>
           <p class="post-desc">${post.desc || "بدون وصف إضافي"}</p>
@@ -926,6 +1108,7 @@
 
       document.getElementById("detailTitle").textContent = post.title;
       document.getElementById("detailBody").innerHTML = `
+        <div><strong>الملف:</strong> 📁 ${getFolderName(post.folderId)}</div>
         <div><strong>الناشر:</strong> @${post.authorHandle} (${post.authorName})</div>
         <div><strong>الوصف:</strong> ${post.desc || "بدون وصف إضافي"}</div>
         ${post.fileName ? `<div><strong>الملف المرفق:</strong> ${post.fileName}</div>` : ""}
@@ -940,6 +1123,8 @@
       if (!post) return;
       db.editingPostId = id;
       document.getElementById("publishModalTitle").textContent = "✏️ تعديل المنشور";
+      populateFolderSelect(post.folderId);
+      document.getElementById("folderSelectWrap").style.display = "flex";
       document.getElementById("postTitleInput").value = post.title;
       document.getElementById("postDescInput").value = post.desc || "";
       document.getElementById("fileFieldWrap").style.display = "none";
@@ -965,6 +1150,7 @@
         document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         db.tab = btn.dataset.tab;
+        if (db.tab !== "explore") db.activeFolderId = null;
         document.getElementById("sidebar").classList.remove("open");
         render();
       };
@@ -999,14 +1185,45 @@
       showToast("تم تحديث الحساب بنجاح");
     };
 
+    document.getElementById("btnOpenFolder").onclick = () => {
+      document.getElementById("folderNameInput").value = "";
+      document.getElementById("folderDescInput").value = "";
+      openModal("folderModal");
+    };
+
+    document.getElementById("btnCreateFolder").onclick = () => {
+      const name = document.getElementById("folderNameInput").value.trim();
+      if (!name) {
+        showToast("اكتب اسم الملف أولاً");
+        return;
+      }
+      const desc = document.getElementById("folderDescInput").value.trim();
+      const newFolder = {
+        id: "fld_" + Date.now(),
+        name,
+        desc,
+        ownerHandle: db.currentUser.handle
+      };
+      db.folders.unshift(newFolder);
+      db.activeFolderId = newFolder.id;
+      db.tab = "explore";
+      document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === "explore"));
+      saveDb();
+      closeModal("folderModal");
+      render();
+      showToast(`تم إنشاء الملف "${name}" وجاهز للنشر بداخله`);
+    };
+
     document.getElementById("btnOpenPublish").onclick = () => {
       db.editingPostId = null;
-      document.getElementById("publishModalTitle").textContent = "📤 نشر محتوى أو ملف جديد";
+      document.getElementById("publishModalTitle").textContent = "📤 نشر محتوى داخل ملف";
+      populateFolderSelect(db.activeFolderId);
+      document.getElementById("folderSelectWrap").style.display = "flex";
       document.getElementById("postTitleInput").value = "";
       document.getElementById("postDescInput").value = "";
       document.getElementById("postFileInput").value = "";
       document.getElementById("fileFieldWrap").style.display = "flex";
-      document.getElementById("btnCreatePost").textContent = "نشر الآن";
+      document.getElementById("btnCreatePost").textContent = "نشر داخل الملف";
       openModal("publishModal");
     };
 
@@ -1017,12 +1234,14 @@
         return;
       }
       const desc = document.getElementById("postDescInput").value.trim();
+      const folderId = document.getElementById("postFolderSelect").value;
 
       if (db.editingPostId) {
         const target = db.posts.find((p) => p.id === db.editingPostId);
         if (target) {
           target.title = title;
           target.desc = desc;
+          target.folderId = folderId;
         }
         db.editingPostId = null;
         saveDb();
@@ -1035,6 +1254,7 @@
       const file = document.getElementById("postFileInput").files[0];
       db.posts.unshift({
         id: "p_" + Date.now(),
+        folderId,
         title,
         desc,
         authorName: db.currentUser.name,
@@ -1047,7 +1267,7 @@
       saveDb();
       closeModal("publishModal");
       render();
-      showToast("تم نشر المحتوى في Kumo");
+      showToast(`تم النشر داخل "${getFolderName(folderId)}"`);
     };
 
     document.getElementById("btnDetailCopy").onclick = () => {
